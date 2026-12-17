@@ -1,0 +1,95 @@
+# レシピボックスの .gitignore
+# このリポジトリは公開（PUBLIC）なので、秘密の情報と本物のレシピを入れない。
+# 画面（Next.js）と裏側（Rails）のフォルダの置き場所は、環境構築で決める。
+# そのため、どのフォルダにあっても効く書き方にしている。
+
+# ---------------------------------------------
+# 1. 秘密の情報（いちばん大事）
+# ---------------------------------------------
+
+# 環境変数のファイル（見本の .env.example だけは入れてよい）
+.env
+.env.*
+!.env.example
+
+# Rails の鍵
+**/config/master.key
+**/config/credentials/*.key
+
+# 鍵・証明書のファイル
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+
+# AWS・Terraform（公開デモ）
+.aws/
+*.tfvars
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl.bak
+crash.log
+
+# ---------------------------------------------
+# 2. 本物のレシピのデータ（自分用データベースの写し）
+# ---------------------------------------------
+
+*.dump
+*.sql.gz
+dumps/
+backups/
+mysql-data/
+
+# ---------------------------------------------
+# 3. Next.js（画面）
+# ---------------------------------------------
+
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# ---------------------------------------------
+# 4. Rails（裏側）
+# ---------------------------------------------
+
+.bundle/
+vendor/bundle/
+**/log/*
+!**/log/.keep
+**/tmp/*
+!**/tmp/.keep
+**/storage/*
+!**/storage/.keep
+**/public/assets/
+.byebug_history
+
+# ---------------------------------------------
+# 5. Mac・エディター・道具
+# ---------------------------------------------
+
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+*.swo
+
+# Claude Code の自分だけの設定（共有の settings.json は入れる）
+.claude/settings.local.json
+
+# 画面を確かめる道具（Playwright）が作るファイル
+.playwright-mcp/
+playwright-report/
+test-results/
