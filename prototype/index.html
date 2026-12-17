@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>レシピボックス（モック）</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="mock-banner" role="note">
+    モックです。保存はしません。再読み込みすると元に戻ります。
+  </div>
+
+  <header class="site-header">
+    <div class="site-header__inner">
+      <a class="site-header__logo" href="#/recipes">レシピボックス</a>
+      <nav class="site-header__nav" aria-label="メインメニュー">
+        <a class="site-header__link" href="#/recipes" data-nav="recipes">レシピ</a>
+        <button type="button" class="site-header__link" data-unsupported="整理の画面">整理</button>
+      </nav>
+    </div>
+  </header>
+
+  <main id="app" class="page" tabindex="-1"></main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- 読み込む順番が大事：データ → 共通の部品 → 各画面 → 画面の切り替え -->
+  <script src="js/data.js"></script>
+  <script src="js/helpers.js"></script>
+  <script src="js/view-list.js"></script>
+  <script src="js/view-detail.js"></script>
+  <script src="js/view-form.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
