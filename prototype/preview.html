@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recipe Box モック 見比べ（スマホ版・パソコン版）</title>
+  <link rel="icon" href="data:,">
+  <style>
+    /* 見比べページ：モックをスマホの大きさとパソコンの大きさで並べて表示する */
+    :root {
+      --bg: #2f2520;
+      --panel: #3b2f29;
+      --text: #fdf6ec;
+      --muted: #d9c7b6;
+      --accent: #c0392b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+    }
+
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      padding: 12px 20px;
+      background: var(--panel);
+    }
+
+    .bar h1 {
+      margin: 0 8px 0 0;
+      font-size: 1.05rem;
+    }
+
+    .bar__hint {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .bar__buttons {
+      display: flex;
+      gap: 6px;
+    }
+
+    .bar button {
+      min-height: 36px;
+      padding: 0 14px;
+      border: 1px solid #8a7466;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .bar button:hover {
+      border-color: var(--text);
+    }
+
+    .stage {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 32px;
+      padding: 20px;
+    }
+
+    .device__name {
+      margin: 0 0 8px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    /* 縮めて見せるための箱。中の iframe は本当の大きさで動く */
+    .device__frame {
+      position: relative;
+      overflow: hidden;
+      background: #fff;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    .device__frame iframe {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      transform-origin: 0 0;
+    }
+
+    .device--phone .device__frame {
+      border: 10px solid #111;
+      border-radius: 36px;
+      box-sizing: content-box;
+    }
+
+    .device--pc .device__frame {
+      border: 8px solid #111;
+      border-radius: 10px;
+      box-sizing: content-box;
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <h1>Recipe Box モック 見比べ</h1>
+    <div class="bar__buttons" role="group" aria-label="両方の画面を切り替える">
+      <button type="button" data-go="#/recipes">一覧</button>
+      <button type="button" data-go="#/recipes/1">詳細</button>
+      <button type="button" data-go="#/recipes/new">登録</button>
+    </div>
+    <span class="bar__hint">左右はそれぞれ別々に操作できます。再読み込みで元に戻ります。</span>
+  </div>
+
+  <div class="stage">
+    <section class="device device--phone">
+      <p class="device__name">スマホ版（iPhone の幅 390）</p>
+      <div class="device__frame" data-width="390" data-height="844">
+        <iframe title="スマホ版のモック" src="index.html#/recipes"></iframe>
+      </div>
+    </section>
+    <section class="device device--pc">
+      <p class="device__name">パソコン版（幅 1280）</p>
+      <div class="device__frame" data-width="1280" data-height="800">
+        <iframe title="パソコン版のモック" src="index.html#/recipes"></iframe>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const frames = Array.from(document.querySelectorAll('.device__frame'));
+      const GAP = 32;
+      const PADDING = 40;
+      const BORDERS = 20 + 16; // スマホの枠（左右10ずつ）＋パソコンの枠（左右8ずつ）
+
+      // 画面の大きさに合わせて、2台が収まる倍率を決める
+      function fit() {
+        const bar = document.querySelector('.bar').offsetHeight;
+        // 上の帯・見出し・枠・上下の余白の分を引く
+        const availableHeight = window.innerHeight - bar - 125;
+        const phone = frames[0].dataset;
+        const pc = frames[1].dataset;
+        const phoneScale = Math.min(1, availableHeight / Number(phone.height));
+        const phoneWidth = Number(phone.width) * phoneScale;
+        const availableWidth = window.innerWidth - PADDING - GAP - BORDERS - phoneWidth;
+        const pcScale = Math.max(0.3, Math.min(1, availableWidth / Number(pc.width), availableHeight / Number(pc.height)));
+        applyScale(frames[0], phoneScale);
+        applyScale(frames[1], pcScale);
+      }
+
+      function applyScale(frame, scale) {
+        const width = Number(frame.dataset.width);
+        const height = Number(frame.dataset.height);
+        const iframe = frame.querySelector('iframe');
+        iframe.style.width = width + 'px';
+        iframe.style.height = height + 'px';
+        iframe.style.transform = 'scale(' + scale + ')';
+        frame.style.width = Math.round(width * scale) + 'px';
+        frame.style.height = Math.round(height * scale) + 'px';
+      }
+
+      // 上のボタンで、左右の両方を同じ画面に切り替える
+      document.querySelectorAll('[data-go]').forEach(function (button) {
+        button.addEventListener('click', function () {
+          frames.forEach(function (frame) {
+            frame.querySelector('iframe').src = 'index.html' + button.dataset.go;
+          });
+        });
+      });
+
+      window.addEventListener('resize', fit);
+      fit();
+    })();
+  </script>
+</body>
+</html>
