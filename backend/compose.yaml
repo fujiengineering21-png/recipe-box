@@ -1,0 +1,35 @@
+# レシピボックスの開発用データベース（MySQL 9.7.4）
+# 起動：backend の中で docker compose up -d ／ 停止：docker compose stop
+# パスワードは .env から読む（見本は .env.example）
+name: recipe-box
+
+services:
+  db:
+    image: mysql:9.7.4
+    command:
+      # 文字の決まり（docs/技術スタック.md 4章）
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env がありません。.env.example をコピーして作ってください}
+      # アプリ専用の利用者。開発用の DB はここで作られる
+      MYSQL_USER: recipe_box
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env がありません。.env.example をコピーして作ってください}
+      MYSQL_DATABASE: recipe_box_development
+    ports:
+      # 自分の PC（127.0.0.1）からだけ接続できるようにする。番号は CLAUDE.md 10章
+      - "127.0.0.1:3307:3306"
+    volumes:
+      # データはここに残る。コンテナを作り直しても消えない
+      - db-data:/var/lib/mysql
+      # 最初の起動の時だけ動く（テスト用の DB を作る）
+      - ./db/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # 接続を受け付けられるかを確かめる。-h を付けて、初期化の途中を「準備完了」と見ないようにする
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:
