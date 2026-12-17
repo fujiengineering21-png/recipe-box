@@ -82,11 +82,85 @@ textarea {
   gap: 12px;
 }
 
-.site-header__logo {
-  color: var(--accent);
-  font-weight: 700;
-  font-size: 1.25rem;
+/* ロゴ：アイコン＋英語の文字（外のフォントは読み込まず、端末に入っている書体を使う） */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--tap);
+  color: var(--text);
   text-decoration: none;
+}
+
+.logo__mark {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: var(--accent);
+  box-shadow: 0 2px 6px rgba(192, 57, 43, 0.3);
+}
+
+.logo__icon {
+  width: 24px;
+  height: 24px;
+}
+
+.logo__card {
+  fill: var(--accent);
+  stroke: #fff;
+  stroke-width: 1.6;
+}
+
+.logo__card-line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.logo__box {
+  fill: #fff;
+}
+
+.logo__handle {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.logo__text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.22em;
+  font-family: "Hoefler Text", "Baskerville", "Georgia", "Times New Roman", serif;
+  font-size: 1.6rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.logo__recipe {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.logo__box-word {
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+
+.logo:hover .logo__mark {
+  background: var(--accent-dark);
+}
+
+.logo:hover .logo__card {
+  fill: var(--accent-dark);
 }
 
 .site-header__nav {

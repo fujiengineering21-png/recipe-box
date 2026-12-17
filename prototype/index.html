@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -14,7 +15,19 @@
 
   <header class="site-header">
     <div class="site-header__inner">
-      <a class="site-header__logo" href="#/recipes">レシピボックス</a>
+      <a class="logo" href="#/recipes" aria-label="Recipe Box（レシピボックス）レシピ一覧へ">
+        <span class="logo__mark" aria-hidden="true">
+          <svg class="logo__icon" viewBox="0 0 24 24" focusable="false">
+            <rect class="logo__card" x="7" y="2.5" width="10" height="9.5" rx="1.2"/>
+            <path class="logo__card-line" d="M9.5 6h5M9.5 8.6h3"/>
+            <path class="logo__box" d="M3.5 11.5h17v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>
+            <path class="logo__handle" d="M10 15.5h4"/>
+          </svg>
+        </span>
+        <span class="logo__text" aria-hidden="true">
+          <span class="logo__recipe">Recipe</span><span class="logo__box-word">Box</span>
+        </span>
+      </a>
       <nav class="site-header__nav" aria-label="メインメニュー">
         <a class="site-header__link" href="#/recipes" data-nav="recipes">レシピ</a>
         <button type="button" class="site-header__link" data-unsupported="整理の画面">整理</button>
