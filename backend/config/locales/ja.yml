@@ -7,6 +7,8 @@ ja:
       not_found: レシピが見つかりません
       bad_request: 送られたデータの形が正しくありません
       unsupported_media_type: JSON で送ってください
+      route_not_found: その住所の API はありません
+      internal_error: うまく処理できませんでした。しばらくしてから、もう一度お試しください
   activerecord:
     models:
       recipe: レシピ

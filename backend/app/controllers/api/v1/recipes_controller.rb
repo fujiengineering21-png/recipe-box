@@ -100,7 +100,12 @@ module Api
       # Rails は params を作るときに、並びの中の null を取り除く（[null] が [] になる）
       # そのままだと [null] を「空の並び」と取り違えて、材料が全部消えてしまうため
       def ensure_row_shapes!
-        recipe = raw_json["recipe"]
+        body = raw_json
+        # 本文が {…} の形でない（[]・null・数・文字）なら 400
+        # 確かめないと、下の body["recipe"] が Ruby のエラーになり、500 を返してしまうため
+        raise ActionController::BadRequest unless body.is_a?(Hash)
+
+        recipe = body["recipe"]
         return unless recipe.is_a?(Hash)
 
         ROW_FIELDS.each do |key, fields|
