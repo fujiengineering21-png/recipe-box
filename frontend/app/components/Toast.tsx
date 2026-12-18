@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type FocusEvent,
   type ReactNode,
@@ -33,6 +34,18 @@ const ToastContext = createContext<ShowToast>(() => {});
 // 知らせを出す。ToastProvider の中の部品から呼ぶ
 export function useToast(): ShowToast {
   return useContext(ToastContext);
+}
+
+// 知らせを、5秒を待たずに閉じる
+// 例：「作った」をもう一度押したとき、前の「取り消す」を消す
+interface ToastControls {
+  close: () => void;
+}
+
+const ToastControlsContext = createContext<ToastControls>({ close: () => {} });
+
+export function useToastControls(): ToastControls {
+  return useContext(ToastControlsContext);
 }
 
 interface ToastState {
@@ -79,10 +92,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }
 
   const action = toast?.action;
+  const controls = useMemo<ToastControls>(() => ({ close }), [close]);
 
   return (
     <ToastContext.Provider value={show}>
-      {children}
+      <ToastControlsContext.Provider value={controls}>{children}</ToastControlsContext.Provider>
       {/* 読み上げソフトにも伝わるよう、枠はいつも置いておき、中の文だけを変える */}
       <div className="toast-area" role="status" aria-live="polite">
         {toast && (

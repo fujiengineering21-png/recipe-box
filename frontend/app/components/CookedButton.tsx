@@ -3,7 +3,7 @@
 import { useRef, useTransition } from "react";
 import type { CookUndo } from "@/lib/cook";
 import { cook, undoCook } from "../recipes/cookActions";
-import { useToast } from "./Toast";
+import { useToast, useToastControls } from "./Toast";
 
 // Server Action まで届かなかったとき（Next.js のサーバーが止まっているなど）の文
 const SEND_ERROR_MESSAGE = "記録できませんでした。もう一度押してください";
@@ -21,15 +21,20 @@ interface CookedButtonProps {
 // 先回りして画面の数を変えないのは、「今日」をブラウザの時計で決めないため
 export function CookedButton({ id }: CookedButtonProps) {
   const showToast = useToast();
+  const { close: closeToast } = useToastControls();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isPending, startTransition] = useTransition();
-  // 送っている間は true。描き直しを待たずにすぐ変わるので、すばやい連打も止められる
+  // 「作った」か「取り消す」を送っている間は true。どちらかが終わるまで、もう片方も受け付けない
+  // 描き直しを待たずにすぐ変わるので、すばやい連打も止められる
   // （ボタンを disabled にしないのは、押した直後にキーボードのフォーカスが外れてしまうため）
   const sendingRef = useRef(false);
 
   function handleCook() {
     if (sendingRef.current) return;
     sendingRef.current = true;
+    // 前に押した分の「取り消す」を、先に消す
+    // 残すと、2回目を送っている間に1回目を取り消せてしまい、どちらの結果か分からなくなるため
+    closeToast();
     startTransition(async () => {
       try {
         const result = await cook(String(id));
@@ -48,10 +53,11 @@ export function CookedButton({ id }: CookedButtonProps) {
   }
 
   function handleUndo(undo: CookUndo) {
+    // 「作った」を送っている間は、取り消さない（上で帯を消すので、ふつうは起きない）
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     // 「取り消す」を押すと帯が消えるので、フォーカスを「作った」に戻す
     buttonRef.current?.focus();
-    // 取り消している間も、「作った」は受け付けない（どちらの結果か、分からなくなるため）
-    sendingRef.current = true;
     startTransition(async () => {
       try {
         const result = await undoCook(String(id), undo);
