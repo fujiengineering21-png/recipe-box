@@ -1,6 +1,6 @@
 module Api
   module V1
-    # レシピの API（docs/API設計.md 3章・4章・5章・6章）
+    # レシピの API（docs/API設計.md 3章〜7章）
     class RecipesController < ApplicationController
       # 番号として受け付ける形。1以上の数字だけ
       # "12abc" を 12 と読んで、別のレシピを返さないようにする
@@ -74,6 +74,18 @@ module Api
 
         updated = Recipe.includes(:category, :labels, :ingredients, :steps).find(recipe.id)
         render json: { success: true, data: RecipeSerializer.detail(updated), error: nil, meta: nil }
+      end
+
+      # DELETE /api/v1/recipes/:id
+      # レシピを消す（F-05）。行そのものを消す（物理削除。DB設計.md 1章）
+      # 材料・手順・ラベルとの結び付きは、DB の外部キー（ON DELETE CASCADE）が一緒に消す（R-14）
+      # カテゴリーとラベルそのものは消えない
+      # ない番号・消し済みの番号は RecordNotFound になり、ApplicationController が 404 を返す
+      def destroy
+        recipe = Recipe.find(checked_id)
+        recipe.destroy!
+
+        render json: { success: true, data: { id: recipe.id }, error: nil, meta: nil }
       end
 
       private

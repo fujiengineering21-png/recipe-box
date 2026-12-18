@@ -228,6 +228,16 @@ textarea {
   color: #5c4a3e;
 }
 
+/* 消すボタン（詳細の「削除」）。赤い文字と線で、ほかのボタンと見分ける */
+.button--danger {
+  color: var(--accent-dark);
+  border-color: var(--accent);
+}
+
+.button--danger:hover {
+  background: var(--accent-soft);
+}
+
 .button--small {
   min-height: 40px;
   padding: 0 14px;
@@ -696,6 +706,39 @@ textarea {
 .dialog__title {
   margin: 0 0 16px;
   font-weight: 700;
+}
+
+/* 削除の確認（S-04）の「元に戻せません」 */
+.dialog__note {
+  margin: -8px 0 16px;
+  color: var(--muted);
+}
+
+.dialog__error {
+  margin: 0 0 12px;
+}
+
+/* ---- S-09 知らせの帯（画面の下に、5秒だけ出る） ---- */
+.toast-area {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none; /* 帯のうしろの画面を押せるようにする */
+  z-index: 10;
+}
+
+.toast {
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--text);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: var(--shadow);
 }
 
 .dialog__actions {

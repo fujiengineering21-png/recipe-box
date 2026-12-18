@@ -1,4 +1,4 @@
-// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章・4章・5章・6章）
+// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章〜7章）
 // Next.js のサーバーの側で呼ぶ。ブラウザから直接 Rails を呼ばないので、CORS の設定はいらない
 
 import type { RecipeEditInput, RecipeInput } from "./recipeInput";
@@ -300,4 +300,23 @@ export async function updateRecipe(id: string, input: RecipeEditInput): Promise<
     successStatus: 200,
     label: "編集",
   });
+}
+
+// 消した結果。deleted：消せた／gone：もうなかった（消し済み・ない番号）
+export type DeleteRecipeOutcome = "deleted" | "gone";
+
+// レシピを消す（API設計.md 7章）。材料・手順・ラベルとの結び付きも、DB が一緒に消す
+// つながらない・時間切れなど、ほかの失敗はエラーにする
+export async function deleteRecipe(id: string): Promise<DeleteRecipeOutcome> {
+  if (!RECIPE_ID_FORMAT.test(id)) throw new Error("レシピの番号の形が正しくありません");
+
+  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes/${id}`, {
+    method: "DELETE",
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+  });
+  if (response.status === 404) return "gone";
+  if (response.status !== 200) throw new Error(`レシピを削除できませんでした（HTTP ${response.status}）`);
+  return "deleted";
 }
