@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import type { CookUndo } from "@/lib/cook";
 import { cook, undoCook } from "../recipes/cookActions";
 import { useToast, useToastControls } from "./Toast";
@@ -17,12 +17,17 @@ interface CookedButtonProps {
 // - 押すと、最後に作った日が今日になり、回数が1つ増える（今日は Rails が日本時間で決める）
 //   返事が来たら画面を作り直すので、日付と回数がすぐ変わる
 // - 知らせの帯（S-09）に「記録しました」と「取り消す」を5秒出す
+// - 同じ間だけ、「作った」の右にも「取り消す」を出す（帯と同じ働き）
+//   帯はページのいちばん最後にあるので、キーボードでは遠い。右のボタンなら Tab 1回で届く
+//   右のボタンにフォーカスかマウスがある間も、帯の5秒を数えない
 // - 「取り消す」を押すと、押す前の日付と回数に戻る
 // 先回りして画面の数を変えないのは、「今日」をブラウザの時計で決めないため
 export function CookedButton({ id }: CookedButtonProps) {
   const showToast = useToast();
-  const { close: closeToast } = useToastControls();
+  const { close: closeToast, hold } = useToastControls();
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // 今取り消せる分。帯が出ている間だけ持つ（帯が閉じたら null にする）
+  const [undo, setUndo] = useState<CookUndo | null>(null);
   const [isPending, startTransition] = useTransition();
   // 「作った」か「取り消す」を送っている間は true。どちらかが終わるまで、もう片方も受け付けない
   // 描き直しを待たずにすぐ変わるので、すばやい連打も止められる
@@ -39,7 +44,12 @@ export function CookedButton({ id }: CookedButtonProps) {
       try {
         const result = await cook(String(id));
         if (result.ok) {
-          showToast("記録しました", { label: "取り消す", onAction: () => handleUndo(result.undo) });
+          showToast("記録しました", {
+            label: "取り消す",
+            onAction: () => handleUndo(result.undo),
+            onClose: () => setUndo(null),
+          });
+          setUndo(result.undo);
         } else {
           showToast(result.message);
         }
@@ -52,15 +62,17 @@ export function CookedButton({ id }: CookedButtonProps) {
     });
   }
 
-  function handleUndo(undo: CookUndo) {
+  function handleUndo(target: CookUndo) {
     // 「作った」を送っている間は、取り消さない（上で帯を消すので、ふつうは起きない）
     if (sendingRef.current) return;
     sendingRef.current = true;
-    // 「取り消す」を押すと帯が消えるので、フォーカスを「作った」に戻す
+    // 帯と右の「取り消す」を消す（右のボタンから押したときも、帯を閉じる）
+    closeToast();
+    // 押したボタンが消えるので、フォーカスを「作った」に戻す
     buttonRef.current?.focus();
     startTransition(async () => {
       try {
-        const result = await undoCook(String(id), undo);
+        const result = await undoCook(String(id), target);
         showToast(result.message);
       } catch (error: unknown) {
         console.error("「作った」を取り消せませんでした", error);
@@ -72,14 +84,30 @@ export function CookedButton({ id }: CookedButtonProps) {
   }
 
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      className="button button--primary"
-      aria-disabled={isPending}
-      onClick={handleCook}
-    >
-      {isPending ? "送っています…" : "作った"}
-    </button>
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="button button--primary"
+        aria-disabled={isPending}
+        onClick={handleCook}
+      >
+        {isPending ? "送っています…" : "作った"}
+      </button>
+      {undo && (
+        <button
+          type="button"
+          className="button"
+          aria-label="「作った」を取り消す"
+          onClick={() => handleUndo(undo)}
+          onFocus={() => hold(true)}
+          onBlur={() => hold(false)}
+          onMouseEnter={() => hold(true)}
+          onMouseLeave={() => hold(false)}
+        >
+          取り消す
+        </button>
+      )}
+    </>
   );
 }
