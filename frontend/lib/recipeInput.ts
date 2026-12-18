@@ -1,0 +1,102 @@
+// レシピの登録で送るものの形と上限（docs/API設計.md 5章・機能一覧.md R-04）
+// 画面（1段目）と Next.js のサーバー（2段目）の両方で使う
+// 本当の守りは Rails（3段目）と DB（4段目）。ここは早めに止めるための関所
+
+export const RECIPE_LIMITS = Object.freeze({
+  name: 50,
+  servingsMin: 1,
+  servingsMax: 20,
+  ingredientRows: 50,
+  ingredientName: 30,
+  ingredientAmount: 20,
+  stepRows: 30,
+  step: 500,
+  url: 2000,
+  memo: 2000,
+});
+
+// 保存が済んだか分からないときの文。画面と Server Action の両方で使う
+export const SEND_FAILED_MESSAGE =
+  "うまく送れませんでした。保存されていることもあるので、一覧で確かめてから、もう一度保存してください";
+
+export interface IngredientInput {
+  name: string;
+  amount: string;
+}
+
+export interface StepInput {
+  body: string;
+}
+
+// Rails に送る形。空の行は、送る前に捨ててある
+export interface RecipeInput {
+  name: string;
+  servings: number | null;
+  url: string;
+  memo: string;
+  ingredients: IngredientInput[];
+  steps: StepInput[];
+}
+
+// 文字の数。絵文字も1字と数える（Rails と同じ数え方）
+// JavaScript の length は、絵文字を2と数えることがあるため
+export function charLength(value: string): number {
+  return [...value].length;
+}
+
+function isTextWithin(value: unknown, max: number): value is string {
+  return typeof value === "string" && charLength(value) <= max;
+}
+
+function isServings(value: unknown): value is number | null {
+  return (
+    value === null ||
+    (typeof value === "number" &&
+      Number.isInteger(value) &&
+      value >= RECIPE_LIMITS.servingsMin &&
+      value <= RECIPE_LIMITS.servingsMax)
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseIngredient(value: unknown): IngredientInput | null {
+  if (!isRecord(value)) return null;
+  const { name, amount } = value;
+  if (!isTextWithin(name, RECIPE_LIMITS.ingredientName)) return null;
+  if (!isTextWithin(amount, RECIPE_LIMITS.ingredientAmount)) return null;
+  return { name, amount };
+}
+
+function parseStep(value: unknown): StepInput | null {
+  if (!isRecord(value)) return null;
+  const { body } = value;
+  if (!isTextWithin(body, RECIPE_LIMITS.step)) return null;
+  return { body };
+}
+
+function parseRows<T>(value: unknown, max: number, parseRow: (row: unknown) => T | null): T[] | null {
+  if (!Array.isArray(value) || value.length > max) return null;
+  const rows = value.map(parseRow);
+  return rows.every((row): row is T => row !== null) ? rows : null;
+}
+
+// 届いたものが、決めた形と上限に合っているかを確かめる（2段目の関所）
+// 合っていれば、決めた項目だけを取り出した新しいものを返す。余計な項目は捨てる
+// 合わなければ null。画面を通していれば起きないので、細かい理由は返さない
+export function parseRecipeInput(value: unknown): RecipeInput | null {
+  if (!isRecord(value)) return null;
+  const { name, servings, url, memo } = value;
+  if (!isTextWithin(name, RECIPE_LIMITS.name)) return null;
+  if (!isServings(servings)) return null;
+  if (!isTextWithin(url, RECIPE_LIMITS.url)) return null;
+  if (!isTextWithin(memo, RECIPE_LIMITS.memo)) return null;
+
+  const ingredients = parseRows(value.ingredients, RECIPE_LIMITS.ingredientRows, parseIngredient);
+  const steps = parseRows(value.steps, RECIPE_LIMITS.stepRows, parseStep);
+  if (ingredients === null || steps === null) return null;
+
+  return { name, servings, url, memo, ingredients, steps };
+}

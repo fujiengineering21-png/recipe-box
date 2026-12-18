@@ -5,6 +5,8 @@ ja:
   api:
     errors:
       not_found: レシピが見つかりません
+      bad_request: 送られたデータの形が正しくありません
+      unsupported_media_type: JSON で送ってください
   activerecord:
     models:
       recipe: レシピ
@@ -26,6 +28,12 @@ ja:
         edited_at: 内容を変えた日時
         ingredients: 材料
         steps: 手順
+      # レシピと一緒に送った材料・手順の行のエラーで使う名前
+      recipe/ingredients:
+        name: 材料の名前
+        amount: 分量
+      recipe/steps:
+        body: 手順の文
       ingredient:
         recipe: レシピ
         position: 並び順
