@@ -17,7 +17,7 @@ const NEW_CHOICE = "new";
 const SEND_ERROR_MESSAGE = "うまく送れませんでした。しばらくしてから、もう一度お試しください";
 
 // 日本語の変換を決める Enter・Esc か。そのときは、作る・閉じるをしない
-function isComposing(event: KeyboardEvent<HTMLInputElement>): boolean {
+function isComposing(event: KeyboardEvent<HTMLElement>): boolean {
   return event.nativeEvent.isComposing || event.keyCode === 229;
 }
 
@@ -61,9 +61,12 @@ function QuickCreate({ idPrefix, kind, onCreated, onClose }: QuickCreateProps) {
     });
   }
 
-  function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+  // 名前の欄と色のボタンのキーを、この欄のまとまりで受け取る
+  // 色のボタン（ラジオ）で Enter を押しても、ブラウザは外側の <form> を送る（入力の画面の「保存」になる）ため
+  // 「作る」「やめる」のボタンの Enter は、ブラウザが押したことにするので、ここでは止めない
+  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (isComposing(event)) return;
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
       // 入力の画面の「保存」にならないように止める
       event.preventDefault();
       create();
@@ -74,7 +77,7 @@ function QuickCreate({ idPrefix, kind, onCreated, onClose }: QuickCreateProps) {
   }
 
   return (
-    <div className="quick-create" role="group" aria-labelledby={`${inputId}-label`}>
+    <div className="quick-create" role="group" aria-labelledby={`${inputId}-label`} onKeyDown={handleKey}>
       <label id={`${inputId}-label`} className="field__label" htmlFor={inputId}>
         新しい{nameLabel}
       </label>
@@ -91,7 +94,6 @@ function QuickCreate({ idPrefix, kind, onCreated, onClose }: QuickCreateProps) {
           setName(event.target.value);
           setErrors([]);
         }}
-        onKeyDown={handleKey}
       />
       {kind === "label" && (
         <ColorPicker name={`${inputId}-color`} value={color} disabled={isPending} onChange={setColor} />
