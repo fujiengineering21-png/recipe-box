@@ -15,7 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <header className="site-header">
           <div className="site-header__inner">
-            <Link className="logo" href="/" aria-label="Recipe Box（レシピボックス）レシピ一覧へ">
+            <Link className="logo" href="/recipes" aria-label="Recipe Box（レシピボックス）レシピ一覧へ">
               <span className="logo__mark" aria-hidden="true">
                 <svg className="logo__icon" viewBox="0 0 24 24" focusable="false">
                   <rect className="logo__card" x="7" y="2.5" width="10" height="9.5" rx="1.2" />
