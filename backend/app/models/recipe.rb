@@ -5,6 +5,8 @@ class Recipe < ApplicationRecord
   MAX_STEPS = 30
   # http:// か https:// で始まるものだけ（R-05）
   URL_FORMAT = %r{\Ahttps?://\S+\z}i
+  # 作った回数の上限（R-33・DB の CHECK と同じ）。「作った」でも、これより増やさない
+  MAX_COOKED_COUNT = 999
   # 最後に作った日の形（R-33）
   DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
 
@@ -36,7 +38,7 @@ class Recipe < ApplicationRecord
   validates :url, length: { maximum: 2000 }, format: { with: URL_FORMAT, message: :invalid_url },
                   allow_nil: true
   validates :memo, length: { maximum: 2000 }
-  validates :cooked_count, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 999 }
+  validates :cooked_count, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_COOKED_COUNT }
   validate :last_cooked_on_is_date
   validate :last_cooked_on_not_in_future
   validate :within_child_limits
