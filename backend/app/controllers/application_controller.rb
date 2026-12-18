@@ -3,6 +3,10 @@ class ApplicationController < ActionController::API
   # API設計.md に書いた形（{"recipe": {…}}）だけを受け付けるため、この仕組みを止める
   wrap_parameters false
 
+  # 番号として受け付ける形。1以上の数字だけ
+  # "12abc" を 12 と読んで、別のものを返さないようにする
+  ID_FORMAT = /\A[1-9]\d*\z/
+
   # 書き込み（POST など）は、JSON で送られたものだけ受け付ける
   # ほかのサイトのページは、裏でフォームを送れる（ブラウザは localhost にも届く）
   # JSON は、別のサイトからはブラウザの事前の確かめで止まる（CORS は設定していない）
@@ -20,6 +24,9 @@ class ApplicationController < ActionController::API
   rescue_from StandardError, with: :render_internal_error
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: :render_validation_failed
+  # 確かめたあと、保存までのわずかな間に、選んだカテゴリーやラベルが消された
+  # DB の外部キーが断る。500 ではなく、選び直してもらう 422 にする
+  rescue_from ActiveRecord::InvalidForeignKey, with: :render_choice_gone
   # JSON が壊れている・決めた形の箱がない（strong parameters で止まった）・行の形が違う
   rescue_from ActionController::ParameterMissing, ActionDispatch::Http::Parameters::ParseError,
               ActionController::BadRequest, with: :render_bad_request
@@ -34,9 +41,21 @@ class ApplicationController < ActionController::API
     render status: status, json: { success: false, data: nil, error: error, meta: nil }
   end
 
+  # 住所の番号。形が違う番号は、探さずに「見つからない」にする（404 を返す）
+  def checked_id
+    raise ActiveRecord::RecordNotFound unless ID_FORMAT.match?(params[:id].to_s)
+
+    params[:id]
+  end
+
   # どの表の、どの番号を探したかは返さない（中の作りを外に見せないため）
   def render_not_found
-    render_error(status: :not_found, code: "not_found", messages: [ I18n.t("api.errors.not_found") ])
+    render_error(status: :not_found, code: "not_found", messages: [ not_found_message ])
+  end
+
+  # 見つからないときの文。カテゴリーとラベルの API は、自分の文に変える
+  def not_found_message
+    I18n.t("api.errors.not_found")
   end
 
   # モデルの確かめで止まった（R-08）。何が違うかを日本語で返す
@@ -45,6 +64,11 @@ class ApplicationController < ActionController::API
     errors = exception.record.errors
     render_error(status: :unprocessable_content, code: "validation_failed",
                  messages: errors.full_messages, details: errors.to_hash(true))
+  end
+
+  def render_choice_gone
+    render_error(status: :unprocessable_content, code: "validation_failed",
+                 messages: [ I18n.t("api.errors.choice_gone") ])
   end
 
   # 思ってもいないエラー。HTTP 500 を、4つの箱の形で返す

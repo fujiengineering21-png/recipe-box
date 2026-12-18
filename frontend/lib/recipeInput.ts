@@ -14,6 +14,8 @@ export const RECIPE_LIMITS = Object.freeze({
   url: 2000,
   memo: 2000,
   cookedCountMax: 999,
+  // 選べるラベルの数（ラベルは30個までしか作れない。R-04）
+  labelChoices: 30,
 });
 
 // 保存が済んだか分からないときの文。画面と Server Action の両方で使う
@@ -35,6 +37,8 @@ export interface RecipeInput {
   servings: number | null;
   url: string;
   memo: string;
+  categoryId: number | null; // null は「未分類」（R-10）
+  labelIds: number[];
   ingredients: IngredientInput[];
   steps: StepInput[];
 }
@@ -87,6 +91,16 @@ function parseStep(value: unknown): StepInput | null {
   return { body };
 }
 
+// 1以上の整数の番号
+export function isItemId(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function parseLabelIds(value: unknown): number[] | null {
+  if (!Array.isArray(value) || value.length > RECIPE_LIMITS.labelChoices) return null;
+  return value.every(isItemId) ? [...value] : null;
+}
+
 function parseRows<T>(value: unknown, max: number, parseRow: (row: unknown) => T | null): T[] | null {
   if (!Array.isArray(value) || value.length > max) return null;
   const rows = value.map(parseRow);
@@ -98,8 +112,11 @@ function parseRows<T>(value: unknown, max: number, parseRow: (row: unknown) => T
 // 合わなければ null。画面を通していれば起きないので、細かい理由は返さない
 export function parseRecipeInput(value: unknown): RecipeInput | null {
   if (!isRecord(value)) return null;
-  const { name, servings, url, memo } = value;
+  const { name, servings, url, memo, categoryId } = value;
   if (!isTextWithin(name, RECIPE_LIMITS.name)) return null;
+  if (categoryId !== null && !isItemId(categoryId)) return null;
+  const labelIds = parseLabelIds(value.labelIds);
+  if (labelIds === null) return null;
   if (!isServings(servings)) return null;
   if (!isTextWithin(url, RECIPE_LIMITS.url)) return null;
   if (!isTextWithin(memo, RECIPE_LIMITS.memo)) return null;
@@ -108,7 +125,7 @@ export function parseRecipeInput(value: unknown): RecipeInput | null {
   const steps = parseRows(value.steps, RECIPE_LIMITS.stepRows, parseStep);
   if (ingredients === null || steps === null) return null;
 
-  return { name, servings, url, memo, ingredients, steps };
+  return { name, servings, url, memo, categoryId, labelIds, ingredients, steps };
 }
 
 function isCookedCount(value: unknown): value is number {

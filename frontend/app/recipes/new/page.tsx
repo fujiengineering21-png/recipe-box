@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { RecipeForm } from "../../components/RecipeForm";
+import { Suspense } from "react";
+import { RecipeNew } from "../../components/RecipeNew";
 
 export const metadata: Metadata = {
   title: "レシピを登録｜Recipe Box（レシピボックス）",
@@ -10,7 +11,10 @@ export const metadata: Metadata = {
 export default function NewRecipePage() {
   return (
     <main className="page">
-      <RecipeForm mode="create" />
+      {/* 選べるカテゴリーとラベルを毎回 API から取るので、届くまでは「読み込み中…」を出す */}
+      <Suspense fallback={<p className="result-count">読み込み中…</p>}>
+        <RecipeNew />
+      </Suspense>
     </main>
   );
 }

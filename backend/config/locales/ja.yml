@@ -5,10 +5,13 @@ ja:
   api:
     errors:
       not_found: レシピが見つかりません
+      category_not_found: カテゴリーが見つかりません
+      label_not_found: ラベルが見つかりません
       bad_request: 送られたデータの形が正しくありません
       unsupported_media_type: JSON で送ってください
       route_not_found: その住所の API はありません
       internal_error: うまく処理できませんでした。しばらくしてから、もう一度お試しください
+      choice_gone: 選んだカテゴリーかラベルが、削除されました。選び直してください
   activerecord:
     models:
       recipe: レシピ
@@ -22,6 +25,8 @@ ja:
         name: 料理名
         servings: 何人分
         category: カテゴリー
+        category_id: カテゴリー
+        label_ids: ラベル
         favorite: ★
         url: URL
         memo: メモ
@@ -66,4 +71,11 @@ ja:
         ingredient_limit: 材料は1つのレシピに%{count}行までです
         step_limit: 手順は1つのレシピに%{count}個までです
         category_limit: カテゴリーは%{count}個までです
+        label_choice_limit: は%{count}個まで選べます
+        # R-09
+        emoji: に絵文字は使えません
+        special_kanji: に一部の特別な漢字（𩸽 など）は使えません
+        # 選んだカテゴリー・ラベルが、もうない
+        category_gone: が見つかりません。削除された可能性があります。選び直してください
+        labels_gone: の一部が見つかりません。削除された可能性があります。選び直してください
         label_limit: ラベルは%{count}個までです
