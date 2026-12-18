@@ -5,7 +5,13 @@ import { apiBaseUrl, isRecipeId, SAVE_TIMEOUT_MS } from "./recipes";
 // 送った結果
 // - saved：保存できた。favorite は Rails が保存した値
 // - gone：レシピがもうない（ほかの画面で消された）
-export type FavoriteOutcome = { kind: "saved"; favorite: boolean } | { kind: "gone" };
+// - unknown：時間切れ。返事を待つのをやめただけで、Rails は保存を終えているかもしれない
+export type FavoriteOutcome = { kind: "saved"; favorite: boolean } | { kind: "gone" } | { kind: "unknown" };
+
+// fetch を時間切れ（AbortSignal.timeout）で止めたときのエラーか
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && error.name === "TimeoutError";
+}
 
 interface FavoriteJson {
   success: true;
@@ -21,17 +27,23 @@ function isFavoriteJson(value: unknown): value is FavoriteJson {
 }
 
 // ★を付ける（true）か外す（false）。「切り替えて」ではなく、付けたあとの状態を送る
-// つながらない・時間切れ・思ってもいない返事は、エラーにする
+// 時間切れは unknown を返す。つながらない・思ってもいない返事は、エラーにする（保存されていない）
 export async function saveFavorite(id: string, favorite: boolean): Promise<FavoriteOutcome> {
   if (!isRecipeId(id)) throw new Error("レシピの番号の形が正しくありません");
 
-  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes/${id}/favorite`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ favorite }),
-    cache: "no-store",
-    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}/api/v1/recipes/${id}/favorite`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ favorite }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
+    });
+  } catch (error: unknown) {
+    if (isTimeout(error)) return { kind: "unknown" };
+    throw error;
+  }
   if (response.status === 404) return { kind: "gone" };
   if (response.status !== 200) throw new Error(`★を保存できませんでした（HTTP ${response.status}）`);
 
