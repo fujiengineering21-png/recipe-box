@@ -1,21 +1,54 @@
 class ApplicationController < ActionController::API
-  # 探したものが DB になかったら、どの API でも同じ形の 404 を返す（docs/API設計.md 1.3）
+  # Rails は最初、{"name": "…"} のような JSON を、自動で recipe の箱に入れ直す
+  # API設計.md に書いた形（{"recipe": {…}}）だけを受け付けるため、この仕組みを止める
+  wrap_parameters false
+
+  # 書き込み（POST など）は、JSON で送られたものだけ受け付ける
+  # ほかのサイトのページは、裏でフォームを送れる（ブラウザは localhost にも届く）
+  # JSON は、別のサイトからはブラウザの事前の確かめで止まる（CORS は設定していない）
+  # これで、ほかのサイトを開いただけで登録される（CSRF）のを防ぐ
+  before_action :require_json_body, unless: -> { request.get? || request.head? }
+
+  # 失敗したときに、どの API でも同じ形で返す（docs/API設計.md 1.3）
+  # 下に書いたものほど、先に調べられる
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
+  rescue_from ActiveRecord::RecordInvalid, with: :render_validation_failed
+  # JSON が壊れている・決めた形の箱がない（strong parameters で止まった）
+  rescue_from ActionController::ParameterMissing, ActionDispatch::Http::Parameters::ParseError,
+              with: :render_bad_request
 
   private
 
   # 失敗の返し方。4つの箱の形（success・data・error・meta）にそろえる
-  def render_error(status:, code:, messages:)
-    render status: status, json: {
-      success: false,
-      data: nil,
-      error: { code: code, messages: messages },
-      meta: nil
-    }
+  # details は、項目ごとの理由（入力の誤りのときだけ）
+  def render_error(status:, code:, messages:, details: nil)
+    error = { code: code, messages: messages }
+    error[:details] = details if details
+    render status: status, json: { success: false, data: nil, error: error, meta: nil }
   end
 
   # どの表の、どの番号を探したかは返さない（中の作りを外に見せないため）
   def render_not_found
     render_error(status: :not_found, code: "not_found", messages: [ I18n.t("api.errors.not_found") ])
+  end
+
+  # モデルの確かめで止まった（R-08）。何が違うかを日本語で返す
+  # details のキーは項目の名前。材料と手順は何行目か（例：ingredients[1].name）
+  def render_validation_failed(exception)
+    errors = exception.record.errors
+    render_error(status: :unprocessable_content, code: "validation_failed",
+                 messages: errors.full_messages, details: errors.to_hash(true))
+  end
+
+  def require_json_body
+    return if request.media_type == "application/json"
+
+    render_error(status: :unsupported_media_type, code: "unsupported_media_type",
+                 messages: [ I18n.t("api.errors.unsupported_media_type") ])
+  end
+
+  # 送られたデータの形が違う。中身の詳しい理由は返さない
+  def render_bad_request
+    render_error(status: :bad_request, code: "bad_request", messages: [ I18n.t("api.errors.bad_request") ])
   end
 end

@@ -1,5 +1,7 @@
-// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章・4章）
+// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章・4章・5章）
 // Next.js のサーバーの側で呼ぶ。ブラウザから直接 Rails を呼ばないので、CORS の設定はいらない
+
+import type { RecipeInput } from "./recipeInput";
 
 // ラベルの6色（DB設計.md 3.5）
 export type LabelColor = "green" | "yellow" | "orange" | "red" | "purple" | "blue";
@@ -183,4 +185,71 @@ export function isHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
+}
+
+// 登録が止められたときの理由（API設計.md 1.3）
+// details のキーは項目の名前。材料と手順は、送った並びの何番目か（例：ingredients[1].name）
+export interface RecipeErrors {
+  messages: string[];
+  details: Record<string, string[]>;
+}
+
+export type CreateRecipeResult = { ok: true; id: number } | ({ ok: false } & RecipeErrors);
+
+function isStringList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+// 422 のときの error を読む。形が違えば null
+function readValidationErrors(value: unknown): RecipeErrors | null {
+  if (typeof value !== "object" || value === null) return null;
+  const error = (value as { error?: unknown }).error;
+  if (typeof error !== "object" || error === null) return null;
+  const { messages, details } = error as { messages?: unknown; details?: unknown };
+  if (!isStringList(messages)) return null;
+  if (typeof details !== "object" || details === null) return null;
+
+  const detailEntries = Object.entries(details);
+  if (!detailEntries.every(([, list]) => isStringList(list))) return null;
+  return { messages, details: Object.fromEntries(detailEntries) as Record<string, string[]> };
+}
+
+// 登録の返事を待つ長さの上限（ミリ秒）。返事がないまま「保存中…」で止まらないようにする
+const CREATE_TIMEOUT_MS = 10_000;
+
+// 201 の返事から、新しいレシピの番号を取り出す。取れなければ null
+// 保存はもう済んでいるので、番号のほかの形が違っていても成功として扱う
+// （失敗と出すと、もう一度押されて同じレシピが2つできてしまうため）
+function readCreatedId(value: unknown): number | null {
+  if (typeof value !== "object" || value === null) return null;
+  const data = (value as { data?: unknown }).data;
+  if (typeof data !== "object" || data === null) return null;
+  const id = (data as { id?: unknown }).id;
+  return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// レシピを登録する。止められたら、その理由を返す
+// つながらない・時間切れなど、ほかの失敗はエラーにする
+export async function createRecipe(input: RecipeInput): Promise<CreateRecipeResult> {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ recipe: input }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
+  });
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (response.status === 422) {
+    const errors = readValidationErrors(body);
+    if (errors === null) throw new Error("登録の失敗の形が、API設計.md と違います");
+    return { ok: false, ...errors };
+  }
+  if (response.status !== 201) {
+    throw new Error(`レシピを登録できませんでした（HTTP ${response.status}）`);
+  }
+  const id = readCreatedId(body);
+  if (id === null) throw new Error("登録したレシピの番号が、返事に入っていません");
+  return { ok: true, id };
 }

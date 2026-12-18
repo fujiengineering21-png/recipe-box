@@ -9,7 +9,7 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       # レシピの一覧（docs/API設計.md 3章）。今は一覧だけ
-      resources :recipes, only: [ :index, :show ]
+      resources :recipes, only: [ :index, :show, :create ]
     end
   end
 
