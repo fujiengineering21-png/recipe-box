@@ -122,7 +122,7 @@ GitHub での作業は、次の順で進める。
 - 番号は、環境構築のときに決めて、ここに書く
 - 決めた番号
   - 裏側（Rails）：3001（backend/config/puma.rb）
-  - 表側（Next.js）：3000 を空けておく（まだ作っていない）
+  - 表側（Next.js）：3000（frontend/package.json の dev と start）
   - データベース（MySQL）：3307（backend/compose.yaml）
     - 自分の PC（127.0.0.1）からだけつなげる
     - Mac に別の MySQL を入れたときの 3306 と重ねないため
