@@ -7,7 +7,11 @@ class ApplicationController < ActionController::API
   # ほかのサイトのページは、裏でフォームを送れる（ブラウザは localhost にも届く）
   # JSON は、別のサイトからはブラウザの事前の確かめで止まる（CORS は設定していない）
   # これで、ほかのサイトを開いただけで登録される（CSRF）のを防ぐ
-  before_action :require_json_body, unless: -> { request.get? || request.head? }
+  # DELETE は本文を送らないので、この確かめをしない。それでも、ほかのサイトからは消せない
+  # - HTML のフォームは、DELETE を送れない
+  # - ほかのサイトの JavaScript からの DELETE は、ブラウザの事前の確かめで止まる
+  # - POST を DELETE に読み替える部品（Rack::MethodOverride）は、API モードの Rails に入っていない
+  before_action :require_json_body, unless: -> { request.get? || request.head? || request.delete? }
 
   # 失敗したときに、どの API でも同じ形で返す（docs/API設計.md 1.3）
   # 下に書いたものほど、先に調べられる

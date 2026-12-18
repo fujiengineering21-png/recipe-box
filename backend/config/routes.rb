@@ -8,8 +8,8 @@ Rails.application.routes.draw do
   # API の住所は /api/v1/ で始める（docs/API設計.md 1.1）
   namespace :api do
     namespace :v1 do
-      # レシピの一覧（docs/API設計.md 3章）。今は一覧だけ
-      resources :recipes, only: [ :index, :show, :create, :update ]
+      # レシピの一覧・詳細・登録・編集・削除（docs/API設計.md 3章〜7章）
+      resources :recipes, only: [ :index, :show, :create, :update, :destroy ]
     end
   end
 

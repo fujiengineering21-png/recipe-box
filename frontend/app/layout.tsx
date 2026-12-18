@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ToastProvider } from "./components/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,7 +32,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
           </div>
         </header>
-        {children}
+        {/* 知らせの帯（S-09）。画面を移っても消えないよう、外枠に置く */}
+        <ToastProvider>{children}</ToastProvider>
       </body>
     </html>
   );
