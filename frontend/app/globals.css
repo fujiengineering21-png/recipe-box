@@ -228,6 +228,14 @@ textarea {
   color: #5c4a3e;
 }
 
+/* 送っている間（「作った」）。フォーカスを保つため disabled にせず、見た目だけ押せない形にする */
+.button--primary[aria-disabled="true"] {
+  background: #d8c8bc;
+  border-color: #d8c8bc;
+  color: #5c4a3e;
+  cursor: progress;
+}
+
 /* 消すボタン（詳細の「削除」）。赤い文字と線で、ほかのボタンと見分ける */
 .button--danger {
   color: var(--accent-dark);
@@ -727,7 +735,7 @@ textarea {
   margin: 0 0 12px;
 }
 
-/* ---- S-09 知らせの帯（画面の下に、5秒だけ出る） ---- */
+/* ---- S-09 知らせの帯（画面の下に出て、5秒で消える。マウスやフォーカスがある間は消えない） ---- */
 .toast-area {
   position: fixed;
   left: 0;
@@ -748,6 +756,36 @@ textarea {
   color: #fff;
   font-weight: 600;
   box-shadow: var(--shadow);
+}
+
+/* 「取り消す」ボタンのある帯（「作った」のとき）。帯の上は押せるようにする */
+.toast--action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 6px 6px 20px;
+  pointer-events: auto;
+}
+
+.toast__action {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toast__action:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.toast__action:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 
 .dialog__actions {

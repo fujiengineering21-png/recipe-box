@@ -12,6 +12,9 @@ Rails.application.routes.draw do
       resources :recipes, only: [ :index, :show, :create, :update, :destroy ] do
         # ★の付け外し（docs/API設計.md 10章）。PATCH だけを受け付ける
         patch :favorite, on: :member, to: "favorites#update"
+        # 「作った」と、その取り消し（docs/API設計.md 11章）。どちらも POST だけを受け付ける
+        post :cook, on: :member, to: "cooks#create"
+        post "cook/undo", on: :member, to: "cooks#undo", as: :undo_cook
       end
       # カテゴリーとラベルの一覧・作る・変える・消す（docs/API設計.md 8章・9章）
       # 1つずつを返す API（show）は使う画面がないので作らない

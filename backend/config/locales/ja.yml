@@ -12,6 +12,8 @@ ja:
       route_not_found: その住所の API はありません
       internal_error: うまく処理できませんでした。しばらくしてから、もう一度お試しください
       choice_gone: 選んだカテゴリーかラベルが、削除されました。選び直してください
+      cook_limit: 作った回数は999回までです
+      cook_conflict: ほかの画面で記録が変わったため、取り消せませんでした。編集の画面で直してください
   activerecord:
     models:
       recipe: レシピ

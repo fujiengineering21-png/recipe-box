@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
 import { fetchRecipe, isHttpUrl, type RecipeDetail as RecipeDetailData } from "@/lib/recipes";
+import { CookedButton } from "./CookedButton";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { FavoriteButton } from "./FavoriteButton";
 
@@ -12,7 +13,6 @@ interface RecipeDetailProps {
 
 // S-02 レシピ詳細の中身（画面設計.md 3.3）
 // サーバーの側で API を呼んで、できあがった画面をブラウザに送る
-// 「作った」のボタンは、あとのイシューで作る
 export async function RecipeDetail({ params }: RecipeDetailProps) {
   // 開くたびに作り直す（DB の変化をすぐ画面に出すため）
   await connection();
@@ -63,8 +63,9 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
         </div>
 
         <Facts recipe={recipe} />
-        {/* 入力の画面（S-03・編集）へ（F-04）と、削除の確認（S-04・F-05） */}
+        {/* 「作った」（F-30・F-31）、入力の画面（S-03・編集）へ（F-04）、削除の確認（S-04・F-05） */}
         <div className="detail__actions">
+          <CookedButton id={recipe.id} />
           <Link className="button" href={`/recipes/${recipe.id}/edit`}>
             編集
           </Link>
