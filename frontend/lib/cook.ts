@@ -79,8 +79,26 @@ function readCookUndo(value: unknown): CookUndo | null {
   return isCookUndo(undo) ? undo : null;
 }
 
-// JSON を POST する。時間切れは null を返す。つながらないときは、エラーをそのまま投げる
-async function postJson(path: string, body: unknown): Promise<Response | null> {
+// Rails に届く前に断られた（つながらない）ときのエラーの種類
+// これらは、Rails が記録していないと言い切れる
+const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+
+// fetch の失敗が「送る前に断られた」ものか
+// Node.js の fetch は、理由を cause に入れる。2つの住所を試したときは、cause.errors に並ぶ
+function isNotSent(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const cause = error.cause as { code?: unknown; errors?: unknown } | undefined;
+  if (typeof cause?.code === "string" && NOT_SENT_CODES.has(cause.code)) return true;
+  if (!Array.isArray(cause?.errors)) return false;
+  return cause.errors.every((inner: { code?: unknown }) => NOT_SENT_CODES.has(String(inner?.code)));
+}
+
+// JSON を POST する
+// - 返事が来た：Response
+// - 届いたか分からない（時間切れ・途中で切れた）："unknown"
+// - Rails に届く前に断られた：エラーを投げる（記録されていない）
+// 「作った」は押すたびに回数が増えるので、分からないときに「もう一度押して」と言わない
+async function postJson(path: string, body: unknown): Promise<Response | "unknown"> {
   try {
     return await fetch(`${apiBaseUrl()}${path}`, {
       method: "POST",
@@ -90,24 +108,26 @@ async function postJson(path: string, body: unknown): Promise<Response | null> {
       signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
     });
   } catch (error: unknown) {
-    if (isTimeout(error)) return null;
+    if (isTimeout(error) || !isNotSent(error)) return "unknown";
     throw error;
   }
 }
 
 // 「作った」を記録する。今日の日付は Rails が日本時間で決める
-// つながらない・思ってもいない返事は、エラーにする（記録されていない）
+// - つながらない：エラーにする（記録されていない）
+// - 200・404・422 以外：エラーにする（Rails は失敗したら書き込みを取り消すので、記録されていない）
+// - 200 なのに返事の形が違う・読めない：記録はできているので、分からない（unknown）にする
 export async function recordCooked(id: string): Promise<CookOutcome> {
   if (!isRecipeId(id)) throw new Error("レシピの番号の形が正しくありません");
 
   const response = await postJson(`/api/v1/recipes/${id}/cook`, {});
-  if (response === null) return { kind: "unknown" };
+  if (response === "unknown") return { kind: "unknown" };
   if (response.status === 404) return { kind: "gone" };
   if (response.status === 422) return { kind: "limit" };
   if (response.status !== 200) throw new Error(`「作った」を記録できませんでした（HTTP ${response.status}）`);
 
   const undo = readCookUndo(await response.json().catch(() => null));
-  if (undo === null) throw new Error("「作った」の返事の形が正しくありません");
+  if (undo === null) return { kind: "unknown" };
   return { kind: "saved", undo };
 }
 
@@ -119,7 +139,7 @@ export async function undoCooked(id: string, undo: CookUndo): Promise<UndoOutcom
     cooked_on: undo.cookedOn,
     previous: { last_cooked_on: undo.previous.lastCookedOn, cooked_count: undo.previous.cookedCount },
   });
-  if (response === null) return { kind: "unknown" };
+  if (response === "unknown") return { kind: "unknown" };
   if (response.status === 404) return { kind: "gone" };
   if (response.status === 409) return { kind: "conflict" };
   if (response.status !== 200) throw new Error(`「作った」を取り消せませんでした（HTTP ${response.status}）`);

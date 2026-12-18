@@ -15,16 +15,17 @@ const INVALID_MESSAGE = "送られたデータの形が正しくありません"
 const GONE_MESSAGE = "このレシピは、もう削除されています";
 const LIMIT_MESSAGE = "作った回数は999回までです";
 const COOK_FAILED_MESSAGE = "記録できませんでした。もう一度押してください";
-const COOK_UNKNOWN_MESSAGE = "時間がかかったため、記録できたか分かりません。作った回数を確かめてください";
+// 時間切れ・途中で切れたときの文。どちらも、Rails が記録を終えているかもしれない
+const COOK_UNKNOWN_MESSAGE = "うまく届かず、記録できたか分かりません。画面の作った回数を確かめてください";
 const UNDONE_MESSAGE = "取り消しました";
 const CONFLICT_MESSAGE = "ほかの画面で記録が変わったため、取り消せませんでした。編集の画面で直してください";
 const UNDO_FAILED_MESSAGE = "取り消せませんでした。編集の画面で直してください";
-const UNDO_UNKNOWN_MESSAGE = "時間がかかったため、取り消せたか分かりません。作った回数を確かめてください";
+const UNDO_UNKNOWN_MESSAGE = "うまく届かず、取り消せたか分かりません。画面の作った回数を確かめてください";
 
 // 「作った」を記録する
 // Rails まで届いたら、今の画面を作り直す（refresh）。日付と回数が、記録した値になる
 // - もうなかったときも作り直す。詳細は「見つかりません」（S-10）になる
-// - 時間切れのときも作り直す。記録されたかもしれないので、本当の回数を見せるため
+// - 時間切れ・途中で切れたときも作り直す。記録されたかもしれないので、本当の回数を見せるため
 export async function cook(id: unknown): Promise<CookResult> {
   if (!isRecipeId(id)) return { ok: false, message: INVALID_MESSAGE };
 
@@ -37,7 +38,10 @@ export async function cook(id: unknown): Promise<CookResult> {
     return { ok: false, message: COOK_UNKNOWN_MESSAGE };
   } catch (error: unknown) {
     // 理由はサーバーの記録に残し、画面には日本語で知らせる（R-08）
-    // つながらない・思ってもいない返事のときは、記録されていない
+    // ここに来るのは、記録されていないと言い切れるときだけ（lib/cook.ts）
+    // - Rails に届く前に断られた（Rails が止まっているなど）
+    // - Rails が失敗を返した（書き込みは取り消されている）
+    // 届いたか分からないとき（途中で切れたなど）は、unknown として上で扱う
     // 作り直さない（Rails が止まっていると、詳細の読み込みも失敗するため。★と同じ）
     console.error(`レシピ（${id}）の「作った」を記録できませんでした`, error);
     return { ok: false, message: COOK_FAILED_MESSAGE };
