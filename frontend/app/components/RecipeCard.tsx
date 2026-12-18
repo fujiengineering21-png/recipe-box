@@ -30,7 +30,7 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
         </p>
       </Link>
       {/* ★はリンクの外に置く。リンクの中にボタンは入れられないため */}
-      <FavoriteButton id={recipe.id} favorite={recipe.favorite} />
+      <FavoriteButton id={recipe.id} name={recipe.name} favorite={recipe.favorite} />
     </article>
   );
 }

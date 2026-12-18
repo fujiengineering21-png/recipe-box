@@ -9,6 +9,7 @@ const SEND_ERROR_MESSAGE = "★を保存できませんでした。もう一度�
 
 interface FavoriteButtonProps {
   id: number;
+  name: string; // 料理名。読み上げで、どのレシピの★かを伝える
   favorite: boolean; // サーバーが保存している今の値
   large?: boolean; // 詳細の画面では、見出しの横に大きく出す
 }
@@ -17,8 +18,9 @@ interface FavoriteButtonProps {
 // 一覧のカードと、詳細の画面で使う。押すとすぐ保存する（「保存」ボタンはいらない）
 // - 押した瞬間に★を変える。保存できたら、画面を作り直した値がそのまま残る
 // - 失敗したら、★は押す前の状態に戻り、知らせの帯（S-09）に理由を出す
-// - 読み上げには、名前「お気に入り」と、付いているか（aria-pressed）を伝える
-export function FavoriteButton({ id, favorite, large = false }: FavoriteButtonProps) {
+// - 読み上げには、名前「（料理名）をお気に入り」と、付いているか（aria-pressed）を伝える
+//   料理名を入れないと、一覧では同じ名前のボタンが並び、どのレシピの★か分からないため
+export function FavoriteButton({ id, name, favorite, large = false }: FavoriteButtonProps) {
   const showToast = useToast();
   // 画面に出す値。送っている間だけ、押したあとの値になる。終わるとサーバーの値に戻る
   const [shown, setShown] = useOptimistic(favorite);
@@ -48,7 +50,7 @@ export function FavoriteButton({ id, favorite, large = false }: FavoriteButtonPr
     <button
       type="button"
       className={large ? "star star--large" : "star"}
-      aria-label="お気に入り"
+      aria-label={`${name}をお気に入り`}
       aria-pressed={shown}
       title={shown ? "★を外す" : "★を付ける"}
       onClick={toggle}

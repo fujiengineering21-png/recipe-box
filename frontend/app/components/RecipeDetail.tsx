@@ -45,7 +45,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
         <header className="detail__head">
           <h1 className="page-title">{recipe.name}</h1>
           {/* ★の付け外し（F-12） */}
-          <FavoriteButton id={recipe.id} favorite={recipe.favorite} large />
+          <FavoriteButton id={recipe.id} name={recipe.name} favorite={recipe.favorite} large />
         </header>
 
         <div className="detail__tags">
