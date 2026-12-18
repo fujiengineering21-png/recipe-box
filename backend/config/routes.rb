@@ -5,6 +5,14 @@ Rails.application.routes.draw do
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
 
+  # API の住所は /api/v1/ で始める（docs/API設計.md 1.1）
+  namespace :api do
+    namespace :v1 do
+      # レシピの一覧（docs/API設計.md 3章）。今は一覧だけ
+      resources :recipes, only: :index
+    end
+  end
+
   # Defines the root path route ("/")
   # root "posts#index"
 end
