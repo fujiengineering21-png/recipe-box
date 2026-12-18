@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { choicesKey, fetchRecipeChoices, type RecipeChoices } from "@/lib/organize";
 import { fetchRecipe, type RecipeDetail } from "@/lib/recipes";
 import { RecipeForm } from "./RecipeForm";
 
@@ -21,8 +22,10 @@ export async function RecipeEdit({ params }: RecipeEditProps) {
   const { id } = await params;
 
   let recipe: RecipeDetail | null;
+  let choices: RecipeChoices;
   try {
-    recipe = await fetchRecipe(id);
+    // レシピと、選べるカテゴリー・ラベルを同時に取りに行く
+    [recipe, choices] = await Promise.all([fetchRecipe(id), fetchRecipeChoices()]);
   } catch (error: unknown) {
     // 理由はサーバーの記録に残し、画面には日本語で知らせる（R-08）
     console.error(`レシピ（${id}）を読み込めませんでした`, error);
@@ -48,6 +51,14 @@ export async function RecipeEdit({ params }: RecipeEditProps) {
   // - edited_at：編集画面で保存したとき
   // - 作った記録と★：「作った」や★では edited_at が変わらない（R-30）ので、別に入れる
   //   入れないと、古い回数のまま開き、保存で回数を元に戻してしまう
-  const formKey = [recipe.id, recipe.editedAt, recipe.cookedCount, recipe.lastCookedOn, recipe.favorite].join("|");
-  return <RecipeForm key={formKey} mode="edit" recipe={recipe} today={todayInTokyo()} />;
+  // - 選べるカテゴリーとラベル：整理の画面で作る・名前を変える・消すと変わる
+  const formKey = [
+    recipe.id,
+    recipe.editedAt,
+    recipe.cookedCount,
+    recipe.lastCookedOn,
+    recipe.favorite,
+    choicesKey(choices),
+  ].join("|");
+  return <RecipeForm key={formKey} mode="edit" recipe={recipe} today={todayInTokyo()} choices={choices} />;
 }

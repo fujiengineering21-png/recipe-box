@@ -10,6 +10,9 @@ Rails.application.routes.draw do
     namespace :v1 do
       # レシピの一覧・詳細・登録・編集・削除（docs/API設計.md 3章〜7章）
       resources :recipes, only: [ :index, :show, :create, :update, :destroy ]
+      # カテゴリーとラベルの一覧・作る・変える・消す（docs/API設計.md 8章・9章）
+      # 1つずつを返す API（show）は使う画面がないので作らない
+      resources :categories, :labels, only: [ :index, :create, :update, :destroy ]
     end
   end
 

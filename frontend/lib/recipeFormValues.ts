@@ -1,5 +1,6 @@
 import type { IngredientRow, StepRow } from "@/app/components/RecipeRowsEditor";
 import type { RecipeFormErrors } from "./recipeFormErrors";
+import { findNameCharError } from "./nameRules";
 import { DATE_FORMAT, RECIPE_LIMITS, type RecipeInput } from "./recipeInput";
 import type { RecipeDetail } from "./recipes";
 
@@ -8,6 +9,8 @@ import type { RecipeDetail } from "./recipes";
 export interface FormValues {
   name: string;
   servings: string;
+  categoryId: string; // 選んだカテゴリーの番号。"" は「選ばない」（未分類。R-10）
+  labelIds: number[]; // 選んだラベルの番号。押した順
   url: string;
   memo: string;
   ingredients: IngredientRow[];
@@ -34,6 +37,8 @@ export function emptyValues(): FormValues {
   return {
     name: "",
     servings: "",
+    categoryId: "",
+    labelIds: [],
     url: "",
     memo: "",
     ingredients: [{ key: 0, name: "", amount: "" }],
@@ -59,6 +64,8 @@ export function valuesFromRecipe(recipe: RecipeDetail): FormValues {
   return {
     name: recipe.name,
     servings: recipe.servings === null ? "" : String(recipe.servings),
+    categoryId: recipe.category === null ? "" : String(recipe.category.id),
+    labelIds: recipe.labels.map((label) => label.id),
     url: recipe.url ?? "",
     memo: recipe.memo ?? "",
     ingredients: ingredientRows,
@@ -90,6 +97,9 @@ export function snapshot(values: FormValues): string {
   return JSON.stringify([
     clean(values.name),
     clean(values.servings),
+    values.categoryId,
+    // ラベルは押した順を問わない。同じものを選んでいれば「同じ」
+    [...values.labelIds].sort((a, b) => a - b),
     clean(values.url),
     clean(values.memo),
     rows.ingredients.map((row) => [clean(row.name), clean(row.amount)]),
@@ -119,6 +129,9 @@ const FUTURE_MESSAGE = "最後に作った日は今日より先の日付にで�
 export function findInputErrors(values: FormValues, today: string | null): RecipeFormErrors | null {
   const fields: RecipeFormErrors["fields"] = {};
 
+  // 料理名に絵文字は使えない（R-09）。特別な漢字（𩸽 など）は使える
+  const nameProblem = findNameCharError("料理名", values.name, false);
+  if (nameProblem !== null) fields.name = [nameProblem];
   if (hasText(values.servings) && !within(wholeNumber(values.servings), RECIPE_LIMITS.servingsMin, RECIPE_LIMITS.servingsMax)) {
     fields.servings = [SERVINGS_MESSAGE];
   }
@@ -144,6 +157,8 @@ export function toRecipeInput(values: FormValues): RecipeInput {
   return {
     name: values.name,
     servings: hasText(values.servings) ? Number(values.servings.trim()) : null,
+    categoryId: values.categoryId === "" ? null : Number(values.categoryId),
+    labelIds: values.labelIds,
     url: values.url,
     memo: values.memo,
     ingredients: rows.ingredients.map((row) => ({ name: row.name, amount: row.amount })),

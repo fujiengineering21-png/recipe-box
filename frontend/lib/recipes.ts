@@ -90,7 +90,7 @@ export function isRecipeId(value: unknown): value is string {
   return typeof value === "string" && RECIPE_ID_FORMAT.test(value);
 }
 
-function apiBaseUrl(): string {
+export function apiBaseUrl(): string {
   const url = process.env.API_BASE_URL;
   if (!url) {
     throw new Error("API_BASE_URL が設定されていません（frontend/.env.example を見てください）");
@@ -191,7 +191,7 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
-// 登録・編集が止められたときの理由（API設計.md 1.3）
+// 登録・編集が止められたときの理由（API設計.md 1.3）。カテゴリーとラベルの API でも使う
 // details のキーは項目の名前。材料と手順は、送った並びの何番目か（例：ingredients[1].name）
 export interface RecipeErrors {
   messages: string[];
@@ -206,7 +206,7 @@ function isStringList(value: unknown): value is string[] {
 }
 
 // 422 のときの error を読む。形が違えば null
-function readValidationErrors(value: unknown): RecipeErrors | null {
+export function readValidationErrors(value: unknown): RecipeErrors | null {
   if (typeof value !== "object" || value === null) return null;
   const error = (value as { error?: unknown }).error;
   if (typeof error !== "object" || error === null) return null;
@@ -223,7 +223,7 @@ function readValidationErrors(value: unknown): RecipeErrors | null {
 const RECIPE_GONE_MESSAGE = "このレシピは見つかりません。削除された可能性があります";
 
 // 保存の返事を待つ長さの上限（ミリ秒）。返事がないまま「保存中…」で止まらないようにする
-const SAVE_TIMEOUT_MS = 10_000;
+export const SAVE_TIMEOUT_MS = 10_000;
 
 // 保存できたときの返事から、レシピの番号を取り出す。取れなければ null
 // 保存はもう済んでいるので、番号のほかの形が違っていても成功として扱う
@@ -275,12 +275,18 @@ async function saveRecipe(request: SaveRequest): Promise<SaveRecipeResult> {
   return { ok: true, id };
 }
 
+// Rails の名前（snake_case）にして送る
+function toRecipeJson(input: RecipeInput): Record<string, unknown> {
+  const { categoryId, labelIds, ...rest } = input;
+  return { ...rest, category_id: categoryId, label_ids: labelIds };
+}
+
 // レシピを登録する（API設計.md 5章）
 export async function createRecipe(input: RecipeInput): Promise<SaveRecipeResult> {
   return saveRecipe({
     method: "POST",
     path: "/api/v1/recipes",
-    recipe: { ...input },
+    recipe: toRecipeJson(input),
     successStatus: 201,
     label: "登録",
   });
@@ -295,8 +301,7 @@ export async function updateRecipe(id: string, input: RecipeEditInput): Promise<
   return saveRecipe({
     method: "PATCH",
     path: `/api/v1/recipes/${id}`,
-    // Rails の名前（snake_case）にして送る
-    recipe: { ...rest, last_cooked_on: lastCookedOn, cooked_count: cookedCount },
+    recipe: { ...toRecipeJson(rest), last_cooked_on: lastCookedOn, cooked_count: cookedCount },
     successStatus: 200,
     label: "編集",
   });

@@ -1,14 +1,18 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { GuardedLink, LeaveGuardProvider } from "./components/LeaveGuard";
+import { SiteNav, SiteNavLinks } from "./components/SiteNav";
 import { ToastProvider } from "./components/Toast";
 import "./globals.css";
+// カテゴリー・ラベルの画面と上の帯の見た目。globals.css が長くなりすぎないように分けた
+import "./organize.css";
 
 export const metadata: Metadata = {
   title: "Recipe Box（レシピボックス）",
   description: "自分のレシピを、まとめて見られる場所",
 };
 
-// すべての画面に共通の枠。上にロゴを置く（画面設計.md 3.1・5.3）
+// すべての画面に共通の枠。上にロゴと「レシピ」「整理」を置く（画面設計.md 3.1・5.3）
 // 書体は外から読み込まず、端末に入っているものを使う（試作品と同じ）
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -32,6 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <span className="logo__box-word">Box</span>
                 </span>
               </GuardedLink>
+              {/* 住所を読むまでは、どれも目立たせない帯を出しておく */}
+              <Suspense fallback={<SiteNavLinks pathname={null} />}>
+                <SiteNav />
+              </Suspense>
             </div>
           </header>
           {/* 知らせの帯（S-09）。画面を移っても消えないよう、外枠に置く */}

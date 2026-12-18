@@ -27,6 +27,8 @@ class Recipe < ApplicationRecord
   before_validation :set_edited_at, on: :create
 
   validates :name, presence: true, length: { maximum: 50 }
+  # 料理名に絵文字は使えない（R-09）。特別な漢字（𩸽 など）は、料理名では使えるようにする
+  rejects_emoji :name
   # 範囲は「以上」「以下」に分けて書く。in: 1..20 だと、エラーの文に「1..20」と出て読みにくい
   validates :servings, numericality: { only_integer: true, greater_than_or_equal_to: 1, less_than_or_equal_to: 20 },
                        allow_nil: true
@@ -38,6 +40,8 @@ class Recipe < ApplicationRecord
   validate :last_cooked_on_is_date
   validate :last_cooked_on_not_in_future
   validate :within_child_limits
+  validate :chosen_category_exists
+  validate :chosen_labels_exist
   limits_total_count MAX_COUNT, :recipe_limit
 
   # 送られた材料と手順の行から、保存する行を作る（F-06・F-07・R-03）
@@ -61,7 +65,7 @@ class Recipe < ApplicationRecord
   #   - 行のエラーの番号（ingredients[1]）を、送られた行の順に合わせる
   #   - 材料50行のレシピを置き換えるときに、古い行と合わせて「50行まで」で止まらない
   # - 並び順の日時（edited_at）を今にする（R-30）。★や「作った」では、これを呼ばない
-  def update_with_rows!(attributes, ingredients: nil, steps: nil)
+  def update_with_rows!(attributes, ingredients: nil, steps: nil, label_ids: nil)
     transaction do
       # まず、このレシピの行を押さえる（ほかの保存や削除を、終わるまで待たせる）
       # 押さえる前に消されていたら RecordNotFound になり、404 を返す
@@ -79,11 +83,51 @@ class Recipe < ApplicationRecord
         self.steps.reset
         build_step_rows(steps)
       end
+      # ラベルも、送られていなければ今のまま（送られた [] は「全部外す」）
+      choose_labels(label_ids) unless label_ids.nil?
       save!
     end
   end
 
+  # 選んだラベルを付ける（F-11）。番号の並びで受け取る
+  # - 同じ番号が2回あれば、1つにまとめる
+  # - 選べるのは30個まで（ラベルは30個までしか作れないため）
+  # - ない番号があれば、付けずに覚えておき、保存の確かめで止める（chosen_labels_exist）
+  #   黙って外すと、選んだつもりのラベルが消えてしまうため
+  # 保存済みのレシピでは、ここで結び付きが書き変わる。呼ぶ側の transaction の中で使うこと
+  # （update_with_rows! の中。保存が止まれば、結び付きも元に戻る）
+  def choose_labels(ids)
+    ids = ids.uniq
+    @label_choice_error = nil
+    if ids.size > Label::MAX_COUNT
+      @label_choice_error = :label_choice_limit
+      return self
+    end
+
+    found = Label.where(id: ids).to_a
+    if found.size == ids.size
+      self.labels = found
+    else
+      @label_choice_error = :labels_gone
+    end
+    self
+  end
+
   private
+
+  # 選んだカテゴリーが、もうない（ほかの画面で消された）なら止める
+  # 確かめないと、DB の外部キーが断って 500 になるため
+  def chosen_category_exists
+    return unless will_save_change_to_category_id? && category_id.present? && category.nil?
+
+    errors.add(:category_id, :category_gone)
+  end
+
+  def chosen_labels_exist
+    return if @label_choice_error.nil?
+
+    errors.add(:label_ids, @label_choice_error, count: Label::MAX_COUNT)
+  end
 
   def build_ingredient_rows(rows)
     rows.reject { |row| blank_text?(row[:name]) && blank_text?(row[:amount]) }

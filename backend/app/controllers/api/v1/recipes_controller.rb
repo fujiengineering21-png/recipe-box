@@ -2,22 +2,22 @@ module Api
   module V1
     # レシピの API（docs/API設計.md 3章〜7章）
     class RecipesController < ApplicationController
-      # 番号として受け付ける形。1以上の数字だけ
-      # "12abc" を 12 と読んで、別のレシピを返さないようにする
-      ID_FORMAT = /\A[1-9]\d*\z/
-
       # 登録と編集の両方で受け取る項目
-      FIELDS = [ :name, :servings, :url, :memo ].freeze
+      # category_id は null で「未分類」（R-10）
+      FIELDS = [ :name, :servings, :url, :memo, :category_id ].freeze
       # 材料と手順の行。行の番号（id）は受け取らない
       # ほかのレシピの行の番号を送られても、さわれないようにするため
-      ROWS = { ingredients: [ [ :name, :amount ] ], steps: [ [ :body ] ] }.freeze
+      # ラベルは、番号の並び（label_ids）で受け取る（F-11）
+      ROWS = { ingredients: [ [ :name, :amount ] ], steps: [ [ :body ] ], label_ids: [] }.freeze
+      # 番号の上限。DB の番号（bigint）に入る大きさまで
+      MAX_ID = (2**63) - 1
       # 編集のときだけ受け取る項目。作った記録を手で直す（R-33）
       EDIT_ONLY_FIELDS = [ :last_cooked_on, :cooked_count ].freeze
-      # 行の項目の名前。形を確かめるときに使う（ensure_row_shapes!）
+      # 行の項目の名前。形を確かめるときに使う（ensure_body_shapes!）
       ROW_FIELDS = { ingredients: %w[name amount], steps: %w[body] }.freeze
 
       # 書き込みの前に、材料と手順の行の形を確かめる
-      before_action :ensure_row_shapes!, only: [ :create, :update ]
+      before_action :ensure_body_shapes!, only: [ :create, :update ]
 
       # GET /api/v1/recipes
       # レシピの一覧を、更新が新しい順に返す（R-30）
@@ -47,10 +47,11 @@ module Api
       # レシピを、材料と手順と一緒に登録する（F-03）
       def create
         attributes = recipe_params
-        recipe = Recipe.new(attributes.except(:ingredients, :steps))
+        recipe = Recipe.new(attributes.except(:ingredients, :steps, :label_ids))
         recipe.build_rows(ingredients: attributes.fetch(:ingredients, []), steps: attributes.fetch(:steps, []))
+        recipe.choose_labels(attributes[:label_ids]) if attributes.key?(:label_ids)
 
-        # レシピ・材料・手順を、1つのまとまり（トランザクション）で保存する
+        # レシピ・材料・手順・ラベルとの結び付きを、1つのまとまり（トランザクション）で保存する
         # どれか1つでも止まったら、全部を保存しない
         # 止まったら RecordInvalid になり、ApplicationController が 422 を返す
         recipe.save!
@@ -66,11 +67,12 @@ module Api
         recipe = Recipe.find(checked_id)
         attributes = recipe_params(EDIT_ONLY_FIELDS)
 
-        # 材料と手順は、送られた行で全部置き換える。送られていなければ今のまま
+        # 材料・手順・ラベルは、送られたもので全部置き換える。送られていなければ今のまま
         # 止まったら RecordInvalid になり、ApplicationController が 422 を返す
         # そのときは、元の材料と手順も消えずに残る（Recipe#update_with_rows! を見る）
-        recipe.update_with_rows!(attributes.except(:ingredients, :steps),
-                                 ingredients: attributes[:ingredients], steps: attributes[:steps])
+        recipe.update_with_rows!(attributes.except(:ingredients, :steps, :label_ids),
+                                 ingredients: attributes[:ingredients], steps: attributes[:steps],
+                                 label_ids: attributes[:label_ids])
 
         updated = Recipe.includes(:category, :labels, :ingredients, :steps).find(recipe.id)
         render json: { success: true, data: RecipeSerializer.detail(updated), error: nil, meta: nil }
@@ -99,7 +101,7 @@ module Api
       # params ではなく、送られたままの JSON を見る
       # Rails は params を作るときに、並びの中の null を取り除く（[null] が [] になる）
       # そのままだと [null] を「空の並び」と取り違えて、材料が全部消えてしまうため
-      def ensure_row_shapes!
+      def ensure_body_shapes!
         body = raw_json
         # 本文が {…} の形でない（[]・null・数・文字）なら 400
         # 確かめないと、下の body["recipe"] が Ruby のエラーになり、500 を返してしまうため
@@ -114,6 +116,27 @@ module Api
           rows = recipe[key.to_s]
           raise ActionController::BadRequest unless rows.is_a?(Array) && rows.all? { |row| row_shape?(row, fields) }
         end
+        ensure_choice_shapes!(recipe)
+      end
+
+      # カテゴリーは番号か null、ラベルは番号の並び（API設計.md 5.2）
+      # "3" のような文字や、[3, "x"] は 400 で断る
+      # strong parameters は、並びの中の数でないものをそっと捨てる
+      # そのままだと、選んだつもりのラベルが黙って外れてしまうため
+      def ensure_choice_shapes!(recipe)
+        if recipe.key?("category_id")
+          value = recipe["category_id"]
+          raise ActionController::BadRequest unless value.nil? || id_value?(value)
+        end
+        return unless recipe.key?("label_ids")
+
+        ids = recipe["label_ids"]
+        raise ActionController::BadRequest unless ids.is_a?(Array) && ids.all? { |id| id_value?(id) }
+      end
+
+      # 1以上で、DB の番号に入る大きさの整数
+      def id_value?(value)
+        value.is_a?(Integer) && value.between?(1, MAX_ID)
       end
 
       # 送られたままの JSON。壊れていたら 400
@@ -126,13 +149,6 @@ module Api
       # 行は { "name": … } の形で、項目は文字・数・null のどれか
       def row_shape?(row, fields)
         row.is_a?(Hash) && fields.all? { |field| [ NilClass, String, Integer, Float ].any? { |type| row[field].is_a?(type) } }
-      end
-
-      # 住所の番号。形が違う番号は、探さずに「見つからない」にする（ApplicationController が 404 を返す）
-      def checked_id
-        raise ActiveRecord::RecordNotFound unless ID_FORMAT.match?(params[:id].to_s)
-
-        params[:id]
       end
 
       # 受け取ってよい項目だけを通す（strong parameters）

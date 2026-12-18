@@ -13,5 +13,7 @@ class Label < ApplicationRecord
   # 色が違っても、同じ名前は作れない（R-13）
   validates :name, presence: true, length: { maximum: 20 }, uniqueness: true
   validates :color, inclusion: { in: COLORS }
+  # 絵文字と特別な漢字は使えない（R-09）。どちらも DB が別の字と区別できず、R-13 が誤るため
+  rejects_emoji :name, special_kanji: true
   limits_total_count MAX_COUNT, :label_limit
 end

@@ -27,8 +27,10 @@ import {
   valuesFromRecipe,
   type FormValues,
 } from "@/lib/recipeFormValues";
+import type { RecipeChoices } from "@/lib/organize";
 import { RECIPE_LIMITS, SEND_FAILED_MESSAGE } from "@/lib/recipeInput";
-import type { RecipeDetail, SaveRecipeResult } from "@/lib/recipes";
+import type { Category, Label, RecipeDetail, SaveRecipeResult } from "@/lib/recipes";
+import { CategoryField, LabelField } from "./ChoiceFields";
 import { CookedFields } from "./CookedFields";
 import { FieldError } from "./FieldError";
 import { LeaveConfirmDialog } from "./LeaveConfirmDialog";
@@ -38,7 +40,11 @@ import { IngredientRowsEditor, StepRowsEditor } from "./RecipeRowsEditor";
 const LIST_PATH = "/recipes";
 
 // 登録か編集か。編集のときは、今のレシピと、日本時間の今日（2026-12-18 の形）を受け取る
-export type RecipeFormProps = { mode: "create" } | { mode: "edit"; recipe: RecipeDetail; today: string };
+// どちらも、選べるカテゴリーとラベル（choices）を受け取る
+export type RecipeFormProps = { choices: RecipeChoices } & (
+  | { mode: "create" }
+  | { mode: "edit"; recipe: RecipeDetail; today: string }
+);
 
 // 登録と編集で違うところ（画面設計.md 3.4）
 function formSetup(props: RecipeFormProps) {
@@ -55,7 +61,6 @@ function formSetup(props: RecipeFormProps) {
 
 // S-03 レシピ入力（登録と編集で同じ画面。画面設計.md 3.4）
 // ブラウザの中で動く部品。入力の中身は、保存を押すまでこの画面の中だけにある
-// カテゴリーとラベルは、作る画面ができてから入れる
 export function RecipeForm(props: RecipeFormProps) {
   const router = useRouter();
   const setLeaveGuard = useLeaveGuard();
@@ -79,6 +84,10 @@ export function RecipeForm(props: RecipeFormProps) {
   const [focusKey, setFocusKey] = useState<number | null>(null);
   const [errors, setErrors] = useState<RecipeFormErrors>(NO_ERRORS);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  // 選べるカテゴリーとラベル。「＋新しく作る」（S-08）で作ったものを、この画面の中で足す
+  // （ページを作り直すと入力が消えるので、作ったものはここで持つ）
+  const [categories, setCategories] = useState<Category[]>(props.choices.categories);
+  const [labels, setLabels] = useState<Label[]>(props.choices.labels);
   const [isPending, startTransition] = useTransition();
 
   // 最初の値から何か変えたか。登録では「何か入れたか」と同じになる
@@ -261,6 +270,33 @@ export function RecipeForm(props: RecipeFormProps) {
           />
           <FieldError id={`${ids.servings}-error`} messages={errors.fields.servings} />
         </div>
+
+        <CategoryField
+          idPrefix={idPrefix}
+          categories={categories}
+          limit={props.choices.categoryLimit}
+          value={values.categoryId}
+          errors={errors.fields.category_id}
+          onChange={(categoryId) => update({ categoryId })}
+          onCreated={(category) => {
+            // 作ったら、選んだ状態にする（S-08）
+            setCategories((current) => [...current, category]);
+            update({ categoryId: String(category.id) });
+          }}
+        />
+
+        <LabelField
+          idPrefix={idPrefix}
+          labels={labels}
+          limit={props.choices.labelLimit}
+          value={values.labelIds}
+          errors={errors.fields.label_ids}
+          onChange={(labelIds) => update({ labelIds })}
+          onCreated={(label) => {
+            setLabels((current) => [...current, label]);
+            setValues((current) => ({ ...current, labelIds: [...current.labelIds, label.id] }));
+          }}
+        />
 
         <IngredientRowsEditor
           idPrefix={idPrefix}

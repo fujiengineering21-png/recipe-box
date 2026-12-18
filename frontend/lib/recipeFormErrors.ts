@@ -10,7 +10,7 @@ export interface RecipeFormErrors {
 export const NO_ERRORS: RecipeFormErrors = Object.freeze({ summary: [], fields: {}, rows: {} });
 
 // 欄の下に理由を出す項目。作った記録の2つは、編集のときだけ（R-33）
-const FIELD_NAMES = ["name", "servings", "url", "memo", "last_cooked_on", "cooked_count"] as const;
+const FIELD_NAMES = ["name", "servings", "category_id", "label_ids", "url", "memo", "last_cooked_on", "cooked_count"] as const;
 export type FieldName = (typeof FIELD_NAMES)[number];
 const ROW_KEY = /^(ingredients|steps)\[(\d+)\]\./;
 
