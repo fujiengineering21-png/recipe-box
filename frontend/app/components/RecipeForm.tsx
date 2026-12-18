@@ -2,7 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import { saveNewRecipe } from "../recipes/new/actions";
 import { saveRecipeEdit } from "../recipes/[id]/edit/actions";
 import { NO_ERRORS, toFormErrors, type RecipeFormErrors } from "@/lib/recipeFormErrors";
@@ -23,6 +32,7 @@ import type { RecipeDetail, SaveRecipeResult } from "@/lib/recipes";
 import { CookedFields } from "./CookedFields";
 import { FieldError } from "./FieldError";
 import { LeaveConfirmDialog } from "./LeaveConfirmDialog";
+import { useLeaveGuard } from "./LeaveGuard";
 import { IngredientRowsEditor, StepRowsEditor } from "./RecipeRowsEditor";
 
 const LIST_PATH = "/recipes";
@@ -48,6 +58,7 @@ function formSetup(props: RecipeFormProps) {
 // カテゴリーとラベルは、作る画面ができてから入れる
 export function RecipeForm(props: RecipeFormProps) {
   const router = useRouter();
+  const setLeaveGuard = useLeaveGuard();
   const idPrefix = useId();
   const setup = formSetup(props);
   // 比べるもとの値。編集では、開いたときの内容。保存できたら、保存した内容にする
@@ -83,6 +94,23 @@ export function RecipeForm(props: RecipeFormProps) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [isDirty]);
 
+  // 何か直している間は、上のロゴで離れるときも確認の小窓を出す（R-06・S-07）
+  useEffect(() => {
+    if (!isDirty) return;
+    return setLeaveGuard((href) => {
+      setLeaveTo(href);
+      return true;
+    });
+  }, [isDirty, setLeaveGuard]);
+
+  // 画面が隠れたら、入力を最初の状態に戻す（R-06）
+  // Next.js は離れた画面を消さずに隠して残す（Activity）。隠れるときに、この片づけが動く
+  // 戻さないと、ブラウザの「戻る」で離れたあと、次に開いたときに古い入力が出てしまう
+  // （ブラウザの「戻る」は、Next.js では止められないので、確認は出さない。機能一覧.md R-06）
+  // useEffectEvent：いちばん新しい「最初の状態」（保存のあとは、保存した内容）に戻すため
+  const resetWhenHidden = useEffectEvent(() => resetForm());
+  useEffect(() => () => resetWhenHidden(), []);
+
   // 保存が止められたら、画面の上の理由のまとめに入力の位置を移す
   useEffect(() => {
     if (errors.summary.length > 0) summaryRef.current?.focus();
@@ -92,9 +120,8 @@ export function RecipeForm(props: RecipeFormProps) {
     setValues((current) => ({ ...current, ...changes }));
   }
 
-  // 入力を最初の状態に戻す。「消して移る」と、登録で保存できたときに使う
+  // 入力を最初の状態に戻す。「消して移る」・登録で保存できたとき・画面が隠れたときに使う
   // Next.js は離れた画面を隠して残すので、戻さないと次に開いたときに前の入力が出てしまう
-  // （ロゴや「戻る」で離れたときは戻さない。確かめずに入力を消さないため）
   function resetForm() {
     setValues(initial);
     setFocusKey(null);

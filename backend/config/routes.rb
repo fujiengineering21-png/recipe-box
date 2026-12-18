@@ -13,6 +13,8 @@ Rails.application.routes.draw do
     end
   end
 
-  # Defines the root path route ("/")
-  # root "posts#index"
+  # ここより上のどれにも当たらない住所は、4つの箱の形で 404 を返す（docs/API設計.md 1.3）
+  # いちばん下に置く。上に置くと、ほかの住所まで「ない」になってしまうため
+  match "/", to: "errors#route_not_found", via: :all
+  match "*path", to: "errors#route_not_found", via: :all
 end

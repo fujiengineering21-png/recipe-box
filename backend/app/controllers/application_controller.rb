@@ -15,6 +15,9 @@ class ApplicationController < ActionController::API
 
   # 失敗したときに、どの API でも同じ形で返す（docs/API設計.md 1.3）
   # 下に書いたものほど、先に調べられる
+  # 思ってもいないエラー（DB が止まった・コードの誤りなど）は、いちばん上に書く
+  # ほかのどれにも当たらなかったときだけ、ここに来る
+  rescue_from StandardError, with: :render_internal_error
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: :render_validation_failed
   # JSON が壊れている・決めた形の箱がない（strong parameters で止まった）・行の形が違う
@@ -42,6 +45,15 @@ class ApplicationController < ActionController::API
     errors = exception.record.errors
     render_error(status: :unprocessable_content, code: "validation_failed",
                  messages: errors.full_messages, details: errors.to_hash(true))
+  end
+
+  # 思ってもいないエラー。HTTP 500 を、4つの箱の形で返す
+  # 何が起きたか（エラーの種類・文・場所）は、サーバーの記録にだけ残す
+  # 返事には入れない（中の作りを外に見せないため。render_not_found と同じ考え）
+  def render_internal_error(exception)
+    Rails.logger.error("#{exception.class}: #{exception.message}\n#{exception.backtrace&.first(10)&.join("\n")}")
+    render_error(status: :internal_server_error, code: "internal_error",
+                 messages: [ I18n.t("api.errors.internal_error") ])
   end
 
   def require_json_body
