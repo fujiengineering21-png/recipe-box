@@ -5,6 +5,8 @@ class Recipe < ApplicationRecord
   MAX_STEPS = 30
   # http:// か https:// で始まるものだけ（R-05）
   URL_FORMAT = %r{\Ahttps?://\S+\z}i
+  # 最後に作った日の形（R-33）
+  DATE_FORMAT = /\A\d{4}-\d{2}-\d{2}\z/
 
   # 空なら「未分類」（R-10）
   belongs_to :category, optional: true
@@ -33,6 +35,7 @@ class Recipe < ApplicationRecord
                   allow_nil: true
   validates :memo, length: { maximum: 2000 }
   validates :cooked_count, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: 999 }
+  validate :last_cooked_on_is_date
   validate :last_cooked_on_not_in_future
   validate :within_child_limits
   limits_total_count MAX_COUNT, :recipe_limit
@@ -44,18 +47,57 @@ class Recipe < ApplicationRecord
   # - 作るのは「上限 + 1」行まで。上限を超えたことは、保存のときの確かめ（R-04）で止まる
   #   100万行のような大量の行が送られても、全部を作らないため
   def build_rows(ingredients:, steps:)
-    ingredients.reject { |row| blank_text?(row[:name]) && blank_text?(row[:amount]) }
-               .first(MAX_INGREDIENTS + 1)
-               .each_with_index do |row, index|
-                 self.ingredients.build(position: index, name: row[:name], amount: row[:amount])
-               end
-    steps.reject { |row| blank_text?(row[:body]) }
-         .first(MAX_STEPS + 1)
-         .each_with_index { |row, index| self.steps.build(position: index, body: row[:body]) }
+    build_ingredient_rows(ingredients)
+    build_step_rows(steps)
     self
   end
 
+  # 編集画面の「保存」（F-04）
+  # 項目を直し、材料と手順は、送られた行で全部置き換える
+  # - ingredients・steps が nil（送られていない）なら、その行は今のまま
+  # - 置き換えは「今の行を消してから、送られた行を作る」
+  #   全部を1つのまとまり（トランザクション）で行う。保存が止まったら、消した行も元に戻る
+  # - 先に消すのは、次の2つのため
+  #   - 行のエラーの番号（ingredients[1]）を、送られた行の順に合わせる
+  #   - 材料50行のレシピを置き換えるときに、古い行と合わせて「50行まで」で止まらない
+  # - 並び順の日時（edited_at）を今にする（R-30）。★や「作った」では、これを呼ばない
+  def update_with_rows!(attributes, ingredients: nil, steps: nil)
+    transaction do
+      # まず、このレシピの行を押さえる（ほかの保存や削除を、終わるまで待たせる）
+      # 押さえる前に消されていたら RecordNotFound になり、404 を返す
+      # lock! は DB から読み直すので、項目を入れるより前に呼ぶ
+      lock!
+      assign_attributes(attributes)
+      self.edited_at = Time.current
+      unless ingredients.nil?
+        Ingredient.where(recipe_id: id).delete_all
+        self.ingredients.reset
+        build_ingredient_rows(ingredients)
+      end
+      unless steps.nil?
+        Step.where(recipe_id: id).delete_all
+        self.steps.reset
+        build_step_rows(steps)
+      end
+      save!
+    end
+  end
+
   private
+
+  def build_ingredient_rows(rows)
+    rows.reject { |row| blank_text?(row[:name]) && blank_text?(row[:amount]) }
+        .first(MAX_INGREDIENTS + 1)
+        .each_with_index do |row, index|
+          ingredients.build(position: index, name: row[:name], amount: row[:amount])
+        end
+  end
+
+  def build_step_rows(rows)
+    rows.reject { |row| blank_text?(row[:body]) }
+        .first(MAX_STEPS + 1)
+        .each_with_index { |row, index| steps.build(position: index, body: row[:body]) }
+  end
 
   # 空・空白だけ（全角も）なら true（R-02）
   def blank_text?(value)
@@ -63,19 +105,33 @@ class Recipe < ApplicationRecord
   end
 
   # 回数が0なら、最後に作った日も空にする（R-33）
+  # 確かめより前に動くので、回数0と一緒に送られた日付は、形が違っていても捨てて空にする
+  # 「回数0なら日付は空」が決まりなので、日付の誤りで止めるより、空にするほうを選んだ
   def clear_last_cooked_on_if_never_cooked
     self.last_cooked_on = nil if cooked_count == 0
   end
 
   # 登録のときに、並び順に使う日時を入れる（R-30）
-  # 編集画面で「保存」したときに変えるのは、イシュー #12 で入れる
+  # 編集画面で「保存」したときは、update_with_rows! が変える
   def set_edited_at
     self.edited_at ||= Time.current
   end
 
+  # 最後に作った日は、2026-12-18 の形の、本当にある日付だけ（R-33）
+  # Rails は日付にできない文字（"abc"・"2026-02-30"）を、黙って「空」にする
+  # そのままだと、誤った入力で、最後に作った日が消えてしまうため止める
+  def last_cooked_on_is_date
+    raw = last_cooked_on_before_type_cast
+    return if raw.nil? || raw.is_a?(Date) || raw == ""
+    return if raw.is_a?(String) && DATE_FORMAT.match?(raw) && !last_cooked_on.nil?
+
+    errors.add(:last_cooked_on, :invalid_date)
+  end
+
   # 最後に作った日は、今日（日本時間）より先にしない（R-33・R-41）
+  # 日付でないもの（数の 20261201 など）は比べない。last_cooked_on_is_date が止める
   def last_cooked_on_not_in_future
-    return if last_cooked_on.nil? || last_cooked_on <= Date.current
+    return if !last_cooked_on.is_a?(Date) || last_cooked_on <= Date.current
 
     errors.add(:last_cooked_on, :in_future)
   end

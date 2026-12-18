@@ -403,6 +403,12 @@ textarea {
   font-weight: 700;
 }
 
+.detail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 .detail__url {
   margin: 16px 0 0;
   overflow-wrap: anywhere;
@@ -528,6 +534,7 @@ textarea {
 .field input[type="text"],
 .field input[type="url"],
 .field input[type="number"],
+.field input[type="date"],
 .field textarea {
   width: 100%;
   min-height: var(--tap);
@@ -544,6 +551,33 @@ textarea {
 
 .field--short input[type="number"] {
   max-width: 140px;
+}
+
+/* 作った記録（編集のときだけ。R-33）。2つの欄を横に並べる */
+.field-group {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.field-group > legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.field-group__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: start;
+}
+
+.field-group__row input[type="date"] {
+  width: 200px;
+  max-width: 100%;
 }
 
 .field__inline {

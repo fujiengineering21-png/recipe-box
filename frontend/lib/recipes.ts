@@ -1,7 +1,7 @@
-// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章・4章・5章）
+// 裏側（Rails）のレシピの API を呼ぶ（docs/API設計.md 3章・4章・5章・6章）
 // Next.js のサーバーの側で呼ぶ。ブラウザから直接 Rails を呼ばないので、CORS の設定はいらない
 
-import type { RecipeInput } from "./recipeInput";
+import type { RecipeEditInput, RecipeInput } from "./recipeInput";
 
 // ラベルの6色（DB設計.md 3.5）
 export type LabelColor = "green" | "yellow" | "orange" | "red" | "purple" | "blue";
@@ -85,6 +85,10 @@ interface ApiResponse<T> {
 
 // 番号として受け付ける形。1以上の数字だけ（API設計.md 4.2 と同じ）
 const RECIPE_ID_FORMAT = /^[1-9]\d*$/;
+
+export function isRecipeId(value: unknown): value is string {
+  return typeof value === "string" && RECIPE_ID_FORMAT.test(value);
+}
 
 function apiBaseUrl(): string {
   const url = process.env.API_BASE_URL;
@@ -187,14 +191,15 @@ export function isHttpUrl(value: string): boolean {
   }
 }
 
-// 登録が止められたときの理由（API設計.md 1.3）
+// 登録・編集が止められたときの理由（API設計.md 1.3）
 // details のキーは項目の名前。材料と手順は、送った並びの何番目か（例：ingredients[1].name）
 export interface RecipeErrors {
   messages: string[];
   details: Record<string, string[]>;
 }
 
-export type CreateRecipeResult = { ok: true; id: number } | ({ ok: false } & RecipeErrors);
+// 保存の結果。できたらレシピの番号、止められたらその理由
+export type SaveRecipeResult = { ok: true; id: number } | ({ ok: false } & RecipeErrors);
 
 function isStringList(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
@@ -214,13 +219,16 @@ function readValidationErrors(value: unknown): RecipeErrors | null {
   return { messages, details: Object.fromEntries(detailEntries) as Record<string, string[]> };
 }
 
-// 登録の返事を待つ長さの上限（ミリ秒）。返事がないまま「保存中…」で止まらないようにする
-const CREATE_TIMEOUT_MS = 10_000;
+// 編集の保存で、レシピが見つからなかったときの文
+const RECIPE_GONE_MESSAGE = "このレシピは見つかりません。削除された可能性があります";
 
-// 201 の返事から、新しいレシピの番号を取り出す。取れなければ null
+// 保存の返事を待つ長さの上限（ミリ秒）。返事がないまま「保存中…」で止まらないようにする
+const SAVE_TIMEOUT_MS = 10_000;
+
+// 保存できたときの返事から、レシピの番号を取り出す。取れなければ null
 // 保存はもう済んでいるので、番号のほかの形が違っていても成功として扱う
 // （失敗と出すと、もう一度押されて同じレシピが2つできてしまうため）
-function readCreatedId(value: unknown): number | null {
+function readSavedId(value: unknown): number | null {
   if (typeof value !== "object" || value === null) return null;
   const data = (value as { data?: unknown }).data;
   if (typeof data !== "object" || data === null) return null;
@@ -228,28 +236,68 @@ function readCreatedId(value: unknown): number | null {
   return typeof id === "number" && Number.isInteger(id) && id > 0 ? id : null;
 }
 
-// レシピを登録する。止められたら、その理由を返す
+interface SaveRequest {
+  method: "POST" | "PATCH";
+  path: string;
+  recipe: Record<string, unknown>;
+  successStatus: 200 | 201;
+  label: string; // エラーの文に入れる「登録」「編集」
+}
+
+// レシピを Rails に送る。止められたら（422）、その理由を返す
+// ないレシピ（404）は、その知らせを返す
 // つながらない・時間切れなど、ほかの失敗はエラーにする
-export async function createRecipe(input: RecipeInput): Promise<CreateRecipeResult> {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes`, {
-    method: "POST",
+async function saveRecipe(request: SaveRequest): Promise<SaveRecipeResult> {
+  const response = await fetch(`${apiBaseUrl()}${request.path}`, {
+    method: request.method,
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ recipe: input }),
+    body: JSON.stringify({ recipe: request.recipe }),
     cache: "no-store",
-    signal: AbortSignal.timeout(CREATE_TIMEOUT_MS),
+    signal: AbortSignal.timeout(SAVE_TIMEOUT_MS),
   });
 
   const body: unknown = await response.json().catch(() => null);
 
   if (response.status === 422) {
     const errors = readValidationErrors(body);
-    if (errors === null) throw new Error("登録の失敗の形が、API設計.md と違います");
+    if (errors === null) throw new Error(`${request.label}の失敗の形が、API設計.md と違います`);
     return { ok: false, ...errors };
   }
-  if (response.status !== 201) {
-    throw new Error(`レシピを登録できませんでした（HTTP ${response.status}）`);
+  // 直している間に、レシピが消された。保存はされていないので、そう伝える
+  if (response.status === 404) {
+    return { ok: false, messages: [RECIPE_GONE_MESSAGE], details: {} };
   }
-  const id = readCreatedId(body);
-  if (id === null) throw new Error("登録したレシピの番号が、返事に入っていません");
+  if (response.status !== request.successStatus) {
+    throw new Error(`レシピを${request.label}できませんでした（HTTP ${response.status}）`);
+  }
+  const id = readSavedId(body);
+  if (id === null) throw new Error(`${request.label}したレシピの番号が、返事に入っていません`);
   return { ok: true, id };
+}
+
+// レシピを登録する（API設計.md 5章）
+export async function createRecipe(input: RecipeInput): Promise<SaveRecipeResult> {
+  return saveRecipe({
+    method: "POST",
+    path: "/api/v1/recipes",
+    recipe: { ...input },
+    successStatus: 201,
+    label: "登録",
+  });
+}
+
+// レシピを直す（API設計.md 6章）。材料と手順は、送った行で全部置き換わる
+// 番号の形が違うときは、Rails に送らずにエラーにする（住所に変な文字を混ぜて送らないため）
+export async function updateRecipe(id: string, input: RecipeEditInput): Promise<SaveRecipeResult> {
+  if (!RECIPE_ID_FORMAT.test(id)) throw new Error("レシピの番号の形が正しくありません");
+
+  const { lastCookedOn, cookedCount, ...rest } = input;
+  return saveRecipe({
+    method: "PATCH",
+    path: `/api/v1/recipes/${id}`,
+    // Rails の名前（snake_case）にして送る
+    recipe: { ...rest, last_cooked_on: lastCookedOn, cooked_count: cookedCount },
+    successStatus: 200,
+    label: "編集",
+  });
 }

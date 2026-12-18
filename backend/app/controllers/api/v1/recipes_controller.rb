@@ -1,10 +1,23 @@
 module Api
   module V1
-    # レシピの API（docs/API設計.md 3章・4章・5章）
+    # レシピの API（docs/API設計.md 3章・4章・5章・6章）
     class RecipesController < ApplicationController
       # 番号として受け付ける形。1以上の数字だけ
       # "12abc" を 12 と読んで、別のレシピを返さないようにする
       ID_FORMAT = /\A[1-9]\d*\z/
+
+      # 登録と編集の両方で受け取る項目
+      FIELDS = [ :name, :servings, :url, :memo ].freeze
+      # 材料と手順の行。行の番号（id）は受け取らない
+      # ほかのレシピの行の番号を送られても、さわれないようにするため
+      ROWS = { ingredients: [ [ :name, :amount ] ], steps: [ [ :body ] ] }.freeze
+      # 編集のときだけ受け取る項目。作った記録を手で直す（R-33）
+      EDIT_ONLY_FIELDS = [ :last_cooked_on, :cooked_count ].freeze
+      # 行の項目の名前。形を確かめるときに使う（ensure_row_shapes!）
+      ROW_FIELDS = { ingredients: %w[name amount], steps: %w[body] }.freeze
+
+      # 書き込みの前に、材料と手順の行の形を確かめる
+      before_action :ensure_row_shapes!, only: [ :create, :update ]
 
       # GET /api/v1/recipes
       # レシピの一覧を、更新が新しい順に返す（R-30）
@@ -24,11 +37,8 @@ module Api
       # GET /api/v1/recipes/:id
       # レシピを1件、材料と手順も付けて返す（F-02）
       def show
-        # 形が違う番号は、探さずに「見つからない」にする（ApplicationController が 404 を返す）
-        raise ActiveRecord::RecordNotFound unless ID_FORMAT.match?(params[:id].to_s)
-
         # 材料と手順も先にまとめて読む
-        recipe = Recipe.includes(:category, :labels, :ingredients, :steps).find(params[:id])
+        recipe = Recipe.includes(:category, :labels, :ingredients, :steps).find(checked_id)
 
         render json: { success: true, data: RecipeSerializer.detail(recipe), error: nil, meta: nil }
       end
@@ -50,15 +60,70 @@ module Api
                json: { success: true, data: RecipeSerializer.detail(created), error: nil, meta: nil }
       end
 
+      # PATCH /api/v1/recipes/:id
+      # レシピを、材料と手順と一緒に直す（F-04）
+      def update
+        recipe = Recipe.find(checked_id)
+        attributes = recipe_params(EDIT_ONLY_FIELDS)
+
+        # 材料と手順は、送られた行で全部置き換える。送られていなければ今のまま
+        # 止まったら RecordInvalid になり、ApplicationController が 422 を返す
+        # そのときは、元の材料と手順も消えずに残る（Recipe#update_with_rows! を見る）
+        recipe.update_with_rows!(attributes.except(:ingredients, :steps),
+                                 ingredients: attributes[:ingredients], steps: attributes[:steps])
+
+        updated = Recipe.includes(:category, :labels, :ingredients, :steps).find(recipe.id)
+        render json: { success: true, data: RecipeSerializer.detail(updated), error: nil, meta: nil }
+      end
+
       private
 
+      # 材料と手順は、行（{ "name": … }）の並びで送る決まり（API設計.md 5.2・6.3）
+      # 違う形なら、受け取る前に 400 で断る（ApplicationController の render_bad_request）
+      # - 並びでない（文字・null・{"0": {…}} の形）：そのままだと 500 になるため
+      # - 行が行の形でない（"x"）、項目が文字や数でない（{"a": 1}）：
+      #   strong parameters がそっと捨てて空の行になり、編集では材料が全部消えてしまうため
+      # 送らなかったときは確かめない（編集では、その行は今のまま）
+      # params ではなく、送られたままの JSON を見る
+      # Rails は params を作るときに、並びの中の null を取り除く（[null] が [] になる）
+      # そのままだと [null] を「空の並び」と取り違えて、材料が全部消えてしまうため
+      def ensure_row_shapes!
+        recipe = raw_json["recipe"]
+        return unless recipe.is_a?(Hash)
+
+        ROW_FIELDS.each do |key, fields|
+          next unless recipe.key?(key.to_s)
+
+          rows = recipe[key.to_s]
+          raise ActionController::BadRequest unless rows.is_a?(Array) && rows.all? { |row| row_shape?(row, fields) }
+        end
+      end
+
+      # 送られたままの JSON。壊れていたら 400
+      def raw_json
+        JSON.parse(request.raw_post)
+      rescue JSON::ParserError
+        raise ActionController::BadRequest
+      end
+
+      # 行は { "name": … } の形で、項目は文字・数・null のどれか
+      def row_shape?(row, fields)
+        row.is_a?(Hash) && fields.all? { |field| [ NilClass, String, Integer, Float ].any? { |type| row[field].is_a?(type) } }
+      end
+
+      # 住所の番号。形が違う番号は、探さずに「見つからない」にする（ApplicationController が 404 を返す）
+      def checked_id
+        raise ActiveRecord::RecordNotFound unless ID_FORMAT.match?(params[:id].to_s)
+
+        params[:id]
+      end
+
       # 受け取ってよい項目だけを通す（strong parameters）
-      # ★・作った記録・日時・番号・並び順などは、送られても捨てる
+      # ★・日時・番号・並び順などは、送られても捨てる。作った記録は、編集のときだけ通す
       # 文字の項目に並びや入れ子が来たときも捨てる（空として扱われ、料理名なら保存で止まる）
       # recipe の箱そのものがないときは ParameterMissing になり、400 を返す
-      def recipe_params
-        params.expect(recipe: [ :name, :servings, :url, :memo,
-                                { ingredients: [ [ :name, :amount ] ], steps: [ [ :body ] ] } ])
+      def recipe_params(extra_fields = [])
+        params.expect(recipe: [ *FIELDS, *extra_fields, ROWS ])
       end
     end
   end

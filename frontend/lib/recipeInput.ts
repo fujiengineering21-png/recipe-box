@@ -1,4 +1,4 @@
-// レシピの登録で送るものの形と上限（docs/API設計.md 5章・機能一覧.md R-04）
+// レシピの登録と編集で送るものの形と上限（docs/API設計.md 5章・6章・機能一覧.md R-04・R-33）
 // 画面（1段目）と Next.js のサーバー（2段目）の両方で使う
 // 本当の守りは Rails（3段目）と DB（4段目）。ここは早めに止めるための関所
 
@@ -13,6 +13,7 @@ export const RECIPE_LIMITS = Object.freeze({
   step: 500,
   url: 2000,
   memo: 2000,
+  cookedCountMax: 999,
 });
 
 // 保存が済んだか分からないときの文。画面と Server Action の両方で使う
@@ -37,6 +38,15 @@ export interface RecipeInput {
   ingredients: IngredientInput[];
   steps: StepInput[];
 }
+
+// 編集のときに送る形。作った記録を足す（R-33）
+export interface RecipeEditInput extends RecipeInput {
+  lastCookedOn: string | null; // 2026-12-18 の形。null は「まだ作っていない」
+  cookedCount: number; // 0〜999
+}
+
+// 日付の形（2026-12-18）。本当にある日か、今日より先でないかは Rails が確かめる
+export const DATE_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 
 // 文字の数。絵文字も1字と数える（Rails と同じ数え方）
 // JavaScript の length は、絵文字を2と数えることがあるため
@@ -99,4 +109,21 @@ export function parseRecipeInput(value: unknown): RecipeInput | null {
   if (ingredients === null || steps === null) return null;
 
   return { name, servings, url, memo, ingredients, steps };
+}
+
+function isCookedCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= RECIPE_LIMITS.cookedCountMax;
+}
+
+function isDateOrNull(value: unknown): value is string | null {
+  return value === null || (typeof value === "string" && DATE_FORMAT.test(value));
+}
+
+// 編集で届いたものを確かめる（2段目の関所）。登録の項目に、作った記録の2つを足して見る
+export function parseRecipeEditInput(value: unknown): RecipeEditInput | null {
+  const recipe = parseRecipeInput(value);
+  if (recipe === null || !isRecord(value)) return null;
+  const { lastCookedOn, cookedCount } = value;
+  if (!isDateOrNull(lastCookedOn) || !isCookedCount(cookedCount)) return null;
+  return { ...recipe, lastCookedOn, cookedCount };
 }

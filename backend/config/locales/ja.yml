@@ -58,6 +58,7 @@ ja:
         invalid_url: の形が正しくありません
         # R-33
         in_future: は今日より先の日付にできません
+        invalid_date: の形が正しくありません（例：2026-12-18）
         # R-04
         recipe_limit: レシピは%{count}件までです
         ingredient_limit: 材料は1つのレシピに%{count}行までです

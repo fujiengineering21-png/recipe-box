@@ -13,9 +13,9 @@ class ApplicationController < ActionController::API
   # 下に書いたものほど、先に調べられる
   rescue_from ActiveRecord::RecordNotFound, with: :render_not_found
   rescue_from ActiveRecord::RecordInvalid, with: :render_validation_failed
-  # JSON が壊れている・決めた形の箱がない（strong parameters で止まった）
+  # JSON が壊れている・決めた形の箱がない（strong parameters で止まった）・行の形が違う
   rescue_from ActionController::ParameterMissing, ActionDispatch::Http::Parameters::ParseError,
-              with: :render_bad_request
+              ActionController::BadRequest, with: :render_bad_request
 
   private
 

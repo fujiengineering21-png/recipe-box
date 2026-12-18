@@ -4,74 +4,76 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type MouseEvent } from "react";
 import { saveNewRecipe } from "../recipes/new/actions";
+import { saveRecipeEdit } from "../recipes/[id]/edit/actions";
 import { NO_ERRORS, toFormErrors, type RecipeFormErrors } from "@/lib/recipeFormErrors";
-import { RECIPE_LIMITS, SEND_FAILED_MESSAGE, type RecipeInput } from "@/lib/recipeInput";
+import {
+  emptyValues,
+  findInputErrors,
+  hasText,
+  nextFreeKey,
+  sentRows,
+  snapshot,
+  toCookedInput,
+  toRecipeInput,
+  valuesFromRecipe,
+  type FormValues,
+} from "@/lib/recipeFormValues";
+import { RECIPE_LIMITS, SEND_FAILED_MESSAGE } from "@/lib/recipeInput";
+import type { RecipeDetail, SaveRecipeResult } from "@/lib/recipes";
+import { CookedFields } from "./CookedFields";
+import { FieldError } from "./FieldError";
 import { LeaveConfirmDialog } from "./LeaveConfirmDialog";
-import { IngredientRowsEditor, StepRowsEditor, type IngredientRow, type StepRow } from "./RecipeRowsEditor";
+import { IngredientRowsEditor, StepRowsEditor } from "./RecipeRowsEditor";
 
 const LIST_PATH = "/recipes";
 
-// 最初は、空の行が1つずつ（画面設計.md 3.4）
-const FIRST_INGREDIENT_KEY = 0;
-const FIRST_STEP_KEY = 1;
-const emptyIngredients = (): IngredientRow[] => [{ key: FIRST_INGREDIENT_KEY, name: "", amount: "" }];
-const emptySteps = (): StepRow[] => [{ key: FIRST_STEP_KEY, body: "" }];
+// 登録か編集か。編集のときは、今のレシピと、日本時間の今日（2026-12-18 の形）を受け取る
+export type RecipeFormProps = { mode: "create" } | { mode: "edit"; recipe: RecipeDetail; today: string };
 
-// 空白（全角も）だけなら「空」（R-02）
-// Rails の [[:space:]] と同じ範囲（Unicode の White_Space）で見る
-// trim とは少し範囲が違い、そのままだと「送る行」と「Rails が捨てる行」がずれるため
-const EDGE_SPACES = /^\p{White_Space}+|\p{White_Space}+$/gu;
-function hasText(value: string): boolean {
-  return value.replace(EDGE_SPACES, "") !== "";
+// 登録と編集で違うところ（画面設計.md 3.4）
+function formSetup(props: RecipeFormProps) {
+  if (props.mode === "create") {
+    return { title: "レシピを登録", backPath: LIST_PATH, backText: "← 一覧に戻る", today: null };
+  }
+  return {
+    title: "レシピを編集",
+    backPath: `/recipes/${props.recipe.id}`,
+    backText: "← レシピに戻る",
+    today: props.today,
+  };
 }
 
-// 何人分は、空か 1〜20 の整数（R-04）
-function isValidServings(value: string): boolean {
-  if (!hasText(value)) return true;
-  if (!/^\d+$/.test(value.trim())) return false;
-  const number = Number(value.trim());
-  return number >= RECIPE_LIMITS.servingsMin && number <= RECIPE_LIMITS.servingsMax;
-}
-
-function FieldError({ id, messages }: { id: string; messages: string[] | undefined }) {
-  if (!messages || messages.length === 0) return null;
-  return (
-    <p className="field-error" id={id}>
-      {messages.join("／")}
-    </p>
-  );
-}
-
-// S-03 レシピ入力（登録）（画面設計.md 3.4）
+// S-03 レシピ入力（登録と編集で同じ画面。画面設計.md 3.4）
 // ブラウザの中で動く部品。入力の中身は、保存を押すまでこの画面の中だけにある
 // カテゴリーとラベルは、作る画面ができてから入れる
-export function RecipeForm() {
+export function RecipeForm(props: RecipeFormProps) {
   const router = useRouter();
   const idPrefix = useId();
-  // 行の目印（key）の次の番号。最初の空の行に 0 と 1 を使う
-  const nextKey = useRef(2);
+  const setup = formSetup(props);
+  // 比べるもとの値。編集では、開いたときの内容。保存できたら、保存した内容にする
+  // （詳細から開き直したときは、ページの側で key が変わり、この部品が作り直される）
+  // （ブラウザの「戻る」では、隠れて残っていたこの部品がそのまま出る。そのときに
+  //   保存した内容を「直した」と取り違えて、確認を出さないようにするため）
+  const [initial, setInitial] = useState<FormValues>(() =>
+    props.mode === "edit" ? valuesFromRecipe(props.recipe) : emptyValues(),
+  );
+  // 行の目印（key）の次の番号
+  const nextKey = useRef(nextFreeKey(initial));
   const summaryRef = useRef<HTMLDivElement>(null);
   // 送っている間は true。画面の描き直しを待たずにすぐ変わるので、すばやい連打も止められる
   // （「保存中…」で押せなくなるのは描き直しのあと。その一瞬の間の2回目を、ここで止める）
   const submittingRef = useRef(false);
 
-  const [name, setName] = useState("");
-  const [servings, setServings] = useState("");
-  const [url, setUrl] = useState("");
-  const [memo, setMemo] = useState("");
-  const [ingredients, setIngredients] = useState<IngredientRow[]>(emptyIngredients);
-  const [steps, setSteps] = useState<StepRow[]>(emptySteps);
+  const [values, setValues] = useState<FormValues>(initial);
   const [focusKey, setFocusKey] = useState<number | null>(null);
   const [errors, setErrors] = useState<RecipeFormErrors>(NO_ERRORS);
   const [leaveTo, setLeaveTo] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const isDirty =
-    [name, servings, url, memo].some(hasText) ||
-    ingredients.some((row) => hasText(row.name) || hasText(row.amount)) ||
-    steps.some((row) => hasText(row.body));
+  // 最初の値から何か変えたか。登録では「何か入れたか」と同じになる
+  const isDirty = snapshot(values) !== snapshot(initial);
   // 料理名が空の間と、保存中は押せない（R-01・2回押しを防ぐ）
-  const canSave = hasText(name) && !isPending;
+  const canSave = hasText(values.name) && !isPending;
 
   // タブを閉じる・再読み込みのときは、ブラウザの確認を出す（R-06）
   useEffect(() => {
@@ -86,16 +88,15 @@ export function RecipeForm() {
     if (errors.summary.length > 0) summaryRef.current?.focus();
   }, [errors]);
 
-  // 入力を最初の状態に戻す。「消して移る」と、保存できたときに使う
+  function update(changes: Partial<FormValues>) {
+    setValues((current) => ({ ...current, ...changes }));
+  }
+
+  // 入力を最初の状態に戻す。「消して移る」と、登録で保存できたときに使う
   // Next.js は離れた画面を隠して残すので、戻さないと次に開いたときに前の入力が出てしまう
   // （ロゴや「戻る」で離れたときは戻さない。確かめずに入力を消さないため）
   function resetForm() {
-    setName("");
-    setServings("");
-    setUrl("");
-    setMemo("");
-    setIngredients(emptyIngredients());
-    setSteps(emptySteps());
+    setValues(initial);
     setFocusKey(null);
     setErrors(NO_ERRORS);
   }
@@ -108,62 +109,58 @@ export function RecipeForm() {
 
   function addIngredient() {
     const key = newKey();
-    setIngredients([...ingredients, { key, name: "", amount: "" }]);
+    update({ ingredients: [...values.ingredients, { key, name: "", amount: "" }] });
     setFocusKey(key);
   }
 
   function addStep() {
     const key = newKey();
-    setSteps([...steps, { key, body: "" }]);
+    update({ steps: [...values.steps, { key, body: "" }] });
     setFocusKey(key);
   }
 
-  // 何か入力したあとに、画面の中のリンクで離れるときは、確認の小窓を出す（S-07）
+  // 何か直したあとに、画面の中のリンクで離れるときは、確認の小窓を出す（S-07）
   function confirmLeave(event: MouseEvent<HTMLAnchorElement>) {
     if (!isDirty) return;
     event.preventDefault();
-    setLeaveTo(LIST_PATH);
+    setLeaveTo(setup.backPath);
+  }
+
+  // 登録か編集かで、呼ぶ Server Action を変える
+  function send(): Promise<SaveRecipeResult> {
+    const input = toRecipeInput(values);
+    if (props.mode === "create") return saveNewRecipe(input);
+    return saveRecipeEdit(String(props.recipe.id), { ...input, ...toCookedInput(values) });
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSave || submittingRef.current) return;
 
-    if (!isValidServings(servings)) {
-      setErrors({
-        summary: ["何人分は1〜20の数で入れてください"],
-        fields: { servings: ["何人分は1〜20の数で入れてください"] },
-        rows: {},
-      });
+    const inputErrors = findInputErrors(values, setup.today);
+    if (inputErrors !== null) {
+      setErrors(inputErrors);
       return;
     }
 
-    // 空の行は送らない（R-03）。Rails でも捨てるが、送る行の番号と画面の行を合わせるため
-    const sentIngredients = ingredients.filter((row) => hasText(row.name) || hasText(row.amount));
-    const sentSteps = steps.filter((row) => hasText(row.body));
-    const input: RecipeInput = {
-      name,
-      servings: hasText(servings) ? Number(servings.trim()) : null,
-      url,
-      memo,
-      ingredients: sentIngredients.map((row) => ({ name: row.name, amount: row.amount })),
-      steps: sentSteps.map((row) => ({ body: row.body })),
-    };
-
+    // Rails が返す行の番号を、画面の行に読み替えるために、送る行を覚えておく
+    const sent = sentRows(values);
     submittingRef.current = true;
     startTransition(async () => {
       try {
-        const result = await saveNewRecipe(input);
+        const result = await send();
         if (result.ok) {
-          // 保存できたら、入力を消してから、新しいレシピの詳細に移る（R-07）
-          resetForm();
+          // 保存できたら、そのレシピの詳細に移る（R-07）
+          // 登録は、入力を消してから移る。編集は、保存した内容を比べるもとにする
+          if (props.mode === "create") resetForm();
+          else setInitial(values);
           router.push(`/recipes/${result.id}`);
           return;
         }
         setErrors(
           toFormErrors(result, {
-            ingredientKeys: sentIngredients.map((row) => row.key),
-            stepKeys: sentSteps.map((row) => row.key),
+            ingredientKeys: sent.ingredients.map((row) => row.key),
+            stepKeys: sent.steps.map((row) => row.key),
           }),
         );
       } catch (error: unknown) {
@@ -185,10 +182,10 @@ export function RecipeForm() {
 
   return (
     <>
-      <Link className="back-link" href={LIST_PATH} onClick={confirmLeave}>
-        ← 一覧に戻る
+      <Link className="back-link" href={setup.backPath} onClick={confirmLeave}>
+        {setup.backText}
       </Link>
-      <h1 className="page-title">レシピを登録</h1>
+      <h1 className="page-title">{setup.title}</h1>
 
       {/* noValidate：ブラウザの英語まじりの確認ではなく、こちらの日本語の理由を出す */}
       <form className="form" noValidate onSubmit={handleSubmit} aria-busy={isPending}>
@@ -210,13 +207,13 @@ export function RecipeForm() {
           <input
             type="text"
             id={ids.name}
-            value={name}
+            value={values.name}
             maxLength={RECIPE_LIMITS.name}
             autoComplete="off"
             required
             aria-invalid={Boolean(errors.fields.name)}
             aria-describedby={errors.fields.name ? `${ids.name}-error` : undefined}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => update({ name: event.target.value })}
           />
           <FieldError id={`${ids.name}-error`} messages={errors.fields.name} />
         </div>
@@ -226,33 +223,33 @@ export function RecipeForm() {
           <input
             type="number"
             id={ids.servings}
-            value={servings}
+            value={values.servings}
             min={RECIPE_LIMITS.servingsMin}
             max={RECIPE_LIMITS.servingsMax}
             step={1}
             inputMode="numeric"
             aria-invalid={Boolean(errors.fields.servings)}
             aria-describedby={errors.fields.servings ? `${ids.servings}-error` : undefined}
-            onChange={(event) => setServings(event.target.value)}
+            onChange={(event) => update({ servings: event.target.value })}
           />
           <FieldError id={`${ids.servings}-error`} messages={errors.fields.servings} />
         </div>
 
         <IngredientRowsEditor
           idPrefix={idPrefix}
-          rows={ingredients}
+          rows={values.ingredients}
           rowErrors={errors.rows}
           focusKey={focusKey}
-          onChange={setIngredients}
+          onChange={(rows) => update({ ingredients: rows })}
           onAdd={addIngredient}
         />
 
         <StepRowsEditor
           idPrefix={idPrefix}
-          rows={steps}
+          rows={values.steps}
           rowErrors={errors.rows}
           focusKey={focusKey}
-          onChange={setSteps}
+          onChange={(rows) => update({ steps: rows })}
           onAdd={addStep}
         />
 
@@ -261,14 +258,14 @@ export function RecipeForm() {
           <input
             type="url"
             id={ids.url}
-            value={url}
+            value={values.url}
             maxLength={RECIPE_LIMITS.url}
             placeholder="https://"
             inputMode="url"
             autoComplete="off"
             aria-invalid={Boolean(errors.fields.url)}
             aria-describedby={errors.fields.url ? `${ids.url}-error` : undefined}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => update({ url: event.target.value })}
           />
           <FieldError id={`${ids.url}-error`} messages={errors.fields.url} />
         </div>
@@ -277,22 +274,34 @@ export function RecipeForm() {
           <label htmlFor={ids.memo}>メモ</label>
           <textarea
             id={ids.memo}
-            value={memo}
+            value={values.memo}
             rows={3}
             maxLength={RECIPE_LIMITS.memo}
             aria-invalid={Boolean(errors.fields.memo)}
             aria-describedby={errors.fields.memo ? `${ids.memo}-error` : undefined}
-            onChange={(event) => setMemo(event.target.value)}
+            onChange={(event) => update({ memo: event.target.value })}
           />
           <FieldError id={`${ids.memo}-error`} messages={errors.fields.memo} />
         </div>
 
-        {!hasText(name) && <p className="muted form-hint">料理名を入れると、保存できます</p>}
+        {/* 作った記録は、編集のときだけ（R-33） */}
+        {setup.today !== null && (
+          <CookedFields
+            idPrefix={idPrefix}
+            today={setup.today}
+            lastCookedOn={values.lastCookedOn}
+            cookedCount={values.cookedCount}
+            errors={errors.fields}
+            onChange={update}
+          />
+        )}
+
+        {!hasText(values.name) && <p className="muted form-hint">料理名を入れると、保存できます</p>}
         <div className="form-actions">
           <button type="submit" className="button button--primary" disabled={!canSave}>
             {isPending ? "保存中…" : "保存"}
           </button>
-          <Link className="button" href={LIST_PATH} onClick={confirmLeave}>
+          <Link className="button" href={setup.backPath} onClick={confirmLeave}>
             キャンセル
           </Link>
         </div>
