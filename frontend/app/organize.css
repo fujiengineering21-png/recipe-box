@@ -199,7 +199,8 @@
   align-items: center;
 }
 
-/* ラベルのボタン。押していないときは薄く、押したら線を付けて濃く見せる */
+/* ラベルのボタン。押していないときは白い地に点線、押したら色の地に実線で見せる
+   文字を薄くすると読みにくくなる（濃さの差が 4.5 対 1 に届かない）ので、文字の色は変えない */
 .label-choice {
   gap: 4px;
   min-height: 40px;
@@ -208,12 +209,12 @@
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  opacity: 0.7;
+  border-color: currentColor;
 }
 
-.label-choice[aria-pressed="true"] {
-  border-color: currentColor;
-  opacity: 1;
+.label-choice:not([aria-pressed="true"]) {
+  background: var(--surface);
+  border-style: dashed;
 }
 
 .label-choice__mark {
