@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
 import { fetchRecipe, isHttpUrl, type RecipeDetail as RecipeDetailData } from "@/lib/recipes";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
+import { FavoriteButton } from "./FavoriteButton";
 
 interface RecipeDetailProps {
   params: Promise<{ id: string }>;
@@ -11,7 +12,7 @@ interface RecipeDetailProps {
 
 // S-02 レシピ詳細の中身（画面設計.md 3.3）
 // サーバーの側で API を呼んで、できあがった画面をブラウザに送る
-// 「作った」のボタンと、★の付け外しは、あとのイシューで作る
+// 「作った」のボタンは、あとのイシューで作る
 export async function RecipeDetail({ params }: RecipeDetailProps) {
   // 開くたびに作り直す（DB の変化をすぐ画面に出すため）
   await connection();
@@ -43,14 +44,8 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
       <article className="detail">
         <header className="detail__head">
           <h1 className="page-title">{recipe.name}</h1>
-          {/* ★は見せるだけ。押して付け外しするのは、あとのイシューで作る */}
-          <span
-            className="star star--large"
-            role="img"
-            aria-label={recipe.favorite ? "お気に入り" : "お気に入りではない"}
-          >
-            {recipe.favorite ? "★" : "☆"}
-          </span>
+          {/* ★の付け外し（F-12） */}
+          <FavoriteButton id={recipe.id} favorite={recipe.favorite} large />
         </header>
 
         <div className="detail__tags">

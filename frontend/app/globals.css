@@ -340,7 +340,7 @@ textarea {
   color: var(--muted);
 }
 
-/* ★（今は見せるだけ。押して付け外しするのは、あとのイシューで作る） */
+/* ★の付け外しのボタン（F-12）。カードでは右上に置く。指で押しやすい大きさ（--tap） */
 .star {
   position: absolute;
   top: 6px;
@@ -350,10 +350,19 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
   color: #b7791f;
+  font: inherit;
   font-size: 1.5rem;
-  /* 今は押せないので、★の上を押してもカードのリンクに届くようにする */
-  pointer-events: none;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.star:hover {
+  background: var(--accent-soft);
 }
 
 .empty {
@@ -373,7 +382,7 @@ textarea {
   gap: 8px;
 }
 
-/* 詳細の★は、見出しの横に並べる（今は見せるだけ） */
+/* 詳細の★は、見出しの横に並べる */
 .star--large {
   position: static;
   flex-shrink: 0;

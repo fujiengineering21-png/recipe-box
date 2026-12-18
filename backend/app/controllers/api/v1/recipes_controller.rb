@@ -139,13 +139,6 @@ module Api
         value.is_a?(Integer) && value.between?(1, MAX_ID)
       end
 
-      # 送られたままの JSON。壊れていたら 400
-      def raw_json
-        JSON.parse(request.raw_post)
-      rescue JSON::ParserError
-        raise ActionController::BadRequest
-      end
-
       # 行は { "name": … } の形で、項目は文字・数・null のどれか
       def row_shape?(row, fields)
         row.is_a?(Hash) && fields.all? { |field| [ NilClass, String, Integer, Float ].any? { |type| row[field].is_a?(type) } }

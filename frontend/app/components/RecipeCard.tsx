@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { formatDate } from "@/lib/format";
 import type { RecipeSummary } from "@/lib/recipes";
+import { FavoriteButton } from "./FavoriteButton";
 
 interface RecipeCardProps {
   recipe: RecipeSummary;
 }
 
 // レシピ1件のカード（画面設計.md 3.2「カードに出すもの」）
-// カードのどこを押しても、詳細（S-02）へ移る
+// カードのどこを押しても、詳細（S-02）へ移る。★だけは、押すと付け外し（詳細には移らない）
 export function RecipeCard({ recipe }: RecipeCardProps) {
   return (
     <article className="card">
@@ -28,10 +29,8 @@ export function RecipeCard({ recipe }: RecipeCardProps) {
           {recipe.lastCookedOn ? `最後に作った日：${formatDate(recipe.lastCookedOn)}` : "まだ作っていません"}
         </p>
       </Link>
-      {/* ★は見せるだけ。押して付け外しするのは、あとのイシューで作る */}
-      <span className="star" role="img" aria-label={recipe.favorite ? "お気に入り" : "お気に入りではない"}>
-        {recipe.favorite ? "★" : "☆"}
-      </span>
+      {/* ★はリンクの外に置く。リンクの中にボタンは入れられないため */}
+      <FavoriteButton id={recipe.id} favorite={recipe.favorite} />
     </article>
   );
 }

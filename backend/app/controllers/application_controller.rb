@@ -48,6 +48,15 @@ class ApplicationController < ActionController::API
     params[:id]
   end
 
+  # 送られたままの JSON。壊れていたら 400
+  # params ではなく、こちらで形を確かめたいときに使う
+  # （Rails は params を作るときに、並びの中の null を取り除くなど、形を変えるため）
+  def raw_json
+    JSON.parse(request.raw_post)
+  rescue JSON::ParserError
+    raise ActionController::BadRequest
+  end
+
   # どの表の、どの番号を探したかは返さない（中の作りを外に見せないため）
   def render_not_found
     render_error(status: :not_found, code: "not_found", messages: [ not_found_message ])
