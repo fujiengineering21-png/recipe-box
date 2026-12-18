@@ -10,7 +10,7 @@ interface RecipeDetailProps {
 
 // S-02 レシピ詳細の中身（画面設計.md 3.3）
 // サーバーの側で API を呼んで、できあがった画面をブラウザに送る
-// 「作った」「編集」「削除」のボタンと、★の付け外しは、あとのイシューで作る
+// 「作った」「削除」のボタンと、★の付け外しは、あとのイシューで作る
 export async function RecipeDetail({ params }: RecipeDetailProps) {
   // 開くたびに作り直す（DB の変化をすぐ画面に出すため）
   await connection();
@@ -67,6 +67,12 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
         </div>
 
         <Facts recipe={recipe} />
+        {/* 入力の画面（S-03・編集）へ（F-04） */}
+        <div className="detail__actions">
+          <Link className="button" href={`/recipes/${recipe.id}/edit`}>
+            編集
+          </Link>
+        </div>
         <SourceUrl url={recipe.url} />
 
         <div className="detail__body">

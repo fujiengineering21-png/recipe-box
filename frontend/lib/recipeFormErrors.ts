@@ -3,16 +3,18 @@ import type { RecipeErrors } from "./recipes";
 // 入力の画面に出す理由。どの欄・どの行の下に出すかで分ける（画面設計.md 3.4）
 export interface RecipeFormErrors {
   summary: string[]; // 画面の上にまとめて出す
-  fields: Partial<Record<"name" | "servings" | "url" | "memo", string[]>>;
+  fields: Partial<Record<FieldName, string[]>>;
   rows: Record<number, string[]>; // 行の key ごと
 }
 
 export const NO_ERRORS: RecipeFormErrors = Object.freeze({ summary: [], fields: {}, rows: {} });
 
-const FIELD_NAMES = ["name", "servings", "url", "memo"] as const;
+// 欄の下に理由を出す項目。作った記録の2つは、編集のときだけ（R-33）
+const FIELD_NAMES = ["name", "servings", "url", "memo", "last_cooked_on", "cooked_count"] as const;
+export type FieldName = (typeof FIELD_NAMES)[number];
 const ROW_KEY = /^(ingredients|steps)\[(\d+)\]\./;
 
-function isFieldName(key: string): key is (typeof FIELD_NAMES)[number] {
+function isFieldName(key: string): key is FieldName {
   return (FIELD_NAMES as readonly string[]).includes(key);
 }
 

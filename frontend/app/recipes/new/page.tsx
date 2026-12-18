@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function NewRecipePage() {
   return (
     <main className="page">
-      <RecipeForm />
+      <RecipeForm mode="create" />
     </main>
   );
 }
