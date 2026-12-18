@@ -35,6 +35,9 @@ module Backend
     #
     # Show times in Japan time. The database keeps UTC (docs/技術スタック.md, section 5).
     config.time_zone = "Tokyo"
+    # Show error messages in Japanese (R-04, R-05, R-08). Translations come from rails-i18n.
+    config.i18n.available_locales = [ :ja ]
+    config.i18n.default_locale = :ja
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.

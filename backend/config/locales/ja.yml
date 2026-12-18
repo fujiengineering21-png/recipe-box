@@ -1,0 +1,54 @@
+# モデルの名前・項目の名前・自分で書いたエラーの文（日本語）
+# Rails の決まった文の日本語訳は、rails-i18n から読み込む
+ja:
+  activerecord:
+    models:
+      recipe: レシピ
+      ingredient: 材料
+      step: 手順
+      category: カテゴリー
+      label: ラベル
+      recipe_label: レシピとラベルの結び付き
+    attributes:
+      recipe:
+        name: 料理名
+        servings: 何人分
+        category: カテゴリー
+        favorite: ★
+        url: URL
+        memo: メモ
+        last_cooked_on: 最後に作った日
+        cooked_count: 作った回数
+        edited_at: 内容を変えた日時
+        ingredients: 材料
+        steps: 手順
+      ingredient:
+        recipe: レシピ
+        position: 並び順
+        name: 材料の名前
+        amount: 分量
+      step:
+        recipe: レシピ
+        position: 並び順
+        body: 手順の文
+      category:
+        name: カテゴリー名
+      label:
+        name: ラベル名
+        color: 色
+      recipe_label:
+        recipe: レシピ
+        label: ラベル
+        label_id: ラベル
+    errors:
+      messages:
+        # R-05
+        invalid_url: の形が正しくありません
+        # R-33
+        in_future: は今日より先の日付にできません
+        # R-04
+        recipe_limit: レシピは%{count}件までです
+        ingredient_limit: 材料は1つのレシピに%{count}行までです
+        step_limit: 手順は1つのレシピに%{count}個までです
+        category_limit: カテゴリーは%{count}個までです
+        label_limit: ラベルは%{count}個までです

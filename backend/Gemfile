@@ -4,6 +4,8 @@ source "https://rubygems.org"
 gem "rails", "8.1.4.1"
 # Use trilogy as the database for Active Record (MySQL 9.7.4)
 gem "trilogy", "~> 2.13"
+# Japanese translations of Rails messages (R-04, R-05, R-08) [https://github.com/svenfuchs/rails-i18n]
+gem "rails-i18n", "~> 8.1"
 # Use the Puma web server [https://github.com/puma/puma]
 gem "puma", ">= 5.0"
 # Build JSON APIs with ease [https://github.com/rails/jbuilder]
