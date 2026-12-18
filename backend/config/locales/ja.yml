@@ -1,6 +1,10 @@
 # モデルの名前・項目の名前・自分で書いたエラーの文（日本語）
 # Rails の決まった文の日本語訳は、rails-i18n から読み込む
 ja:
+  # API が返す失敗の文（docs/API設計.md 1.3）
+  api:
+    errors:
+      not_found: レシピが見つかりません
   activerecord:
     models:
       recipe: レシピ

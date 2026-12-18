@@ -1,7 +1,11 @@
 module Api
   module V1
-    # レシピの API（docs/API設計.md 3章）
+    # レシピの API（docs/API設計.md 3章・4章）
     class RecipesController < ApplicationController
+      # 番号として受け付ける形。1以上の数字だけ
+      # "12abc" を 12 と読んで、別のレシピを返さないようにする
+      ID_FORMAT = /\A[1-9]\d*\z/
+
       # GET /api/v1/recipes
       # レシピの一覧を、更新が新しい順に返す（R-30）
       def index
@@ -11,26 +15,22 @@ module Api
 
         render json: {
           success: true,
-          data: recipes.map { |recipe| recipe_summary(recipe) },
+          data: recipes.map { |recipe| RecipeSerializer.summary(recipe) },
           error: nil,
           meta: { total: recipes.size }
         }
       end
 
-      private
+      # GET /api/v1/recipes/:id
+      # レシピを1件、材料と手順も付けて返す（F-02）
+      def show
+        # 形が違う番号は、探さずに「見つからない」にする（ApplicationController が 404 を返す）
+        raise ActiveRecord::RecordNotFound unless ID_FORMAT.match?(params[:id].to_s)
 
-      # 一覧のカードに出すものだけを返す（画面設計.md 3.2）
-      def recipe_summary(recipe)
-        {
-          id: recipe.id,
-          name: recipe.name,
-          favorite: recipe.favorite,
-          # ないときは null。画面で「未分類」と出す
-          category: recipe.category && { id: recipe.category.id, name: recipe.category.name },
-          labels: recipe.labels.sort_by(&:id).map { |label| { id: label.id, name: label.name, color: label.color } },
-          # ないときは null。日付は 2026-12-15 の形
-          last_cooked_on: recipe.last_cooked_on&.iso8601
-        }
+        # 材料と手順も先にまとめて読む
+        recipe = Recipe.includes(:category, :labels, :ingredients, :steps).find(params[:id])
+
+        render json: { success: true, data: RecipeSerializer.detail(recipe), error: nil, meta: nil }
       end
     end
   end
