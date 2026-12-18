@@ -113,16 +113,22 @@ export function OrganizeSection(props: OrganizeSectionProps) {
   // 移さないと、入力の位置が画面のどこにもなくなり、キーボードで続けて操作しにくいため
   // - 番号：その行の「名前を変える」（「編集」）ボタン
   // - "heading"：この欄の見出し（消した行はもうないため）
-  const focusAfterRef = useRef<number | "heading" | null>(null);
+  // - "add"：新しく作る欄の名前の欄。続けて作れるようにする
+  //   「追加」ボタンは、名前が空になると押せなくなり、フォーカスを持てないため
+  const focusAfterRef = useRef<number | "heading" | "add" | null>(null);
   const editButtonsRef = useRef(new Map<number, HTMLButtonElement>());
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const target = focusAfterRef.current;
     // 送っている間はボタンが押せない（フォーカスも移せない）ので、送り終わるまで待つ
     if (target === null || editing !== null || deleting !== null || isPending) return;
     focusAfterRef.current = null;
-    if (target === "heading") headingRef.current?.focus();
+    const addInput = addInputRef.current;
+    if (target === "add" && addInput !== null && !addInput.disabled) addInput.focus();
+    // 上限に届いて名前の欄が使えないときも、見出しへ
+    else if (target === "heading" || target === "add") headingRef.current?.focus();
     else editButtonsRef.current.get(target)?.focus();
   });
 
@@ -161,7 +167,10 @@ export function OrganizeSection(props: OrganizeSectionProps) {
     }
     send(null, draft, (messages) => {
       setAddErrors(messages);
-      if (messages.length === 0) setDraft({ name: "", color: draft.color });
+      if (messages.length === 0) {
+        setDraft({ name: "", color: draft.color });
+        focusAfterRef.current = "add";
+      }
     });
   }
 
@@ -346,6 +355,7 @@ export function OrganizeSection(props: OrganizeSectionProps) {
         <input
           type="text"
           id={addNameId}
+          ref={addInputRef}
           value={draft.name}
           maxLength={ORGANIZE_NAME_MAX}
           autoComplete="off"
