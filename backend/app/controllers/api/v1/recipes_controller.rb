@@ -21,10 +21,12 @@ module Api
 
       # GET /api/v1/recipes
       # レシピの一覧を、更新が新しい順に返す（R-30）
+      # 検索と絞り込みの条件（q・category・label_ids・fav）で絞る（docs/API設計.md 3.2）
       def index
+        search = recipe_search
         # カテゴリーとラベルを先にまとめて読む。レシピごとに読みに行かない（N+1 を防ぐ）
         # edited_at が同じときも順が変わらないように、番号でも並べる
-        recipes = Recipe.includes(:category, :labels).order(edited_at: :desc, id: :desc).to_a
+        recipes = search.apply(Recipe.includes(:category, :labels)).order(edited_at: :desc, id: :desc).to_a
 
         render json: {
           success: true,
@@ -91,6 +93,14 @@ module Api
       end
 
       private
+
+      # 住所の条件を読む。形が違えば 400（ApplicationController の render_bad_request）
+      # params ではなく query_parameters を使う。住所の条件だけを、送られたままの形で見るため
+      def recipe_search
+        RecipeSearch.new(request.query_parameters)
+      rescue ArgumentError
+        raise ActionController::BadRequest
+      end
 
       # 材料と手順は、行（{ "name": … }）の並びで送る決まり（API設計.md 5.2・6.3）
       # 違う形なら、受け取る前に 400 で断る（ApplicationController の render_bad_request）

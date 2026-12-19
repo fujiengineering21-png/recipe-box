@@ -2,6 +2,7 @@
 // Next.js のサーバーの側で呼ぶ。ブラウザから直接 Rails を呼ばないので、CORS の設定はいらない
 
 import type { RecipeEditInput, RecipeInput } from "./recipeInput";
+import { filtersToApiQuery, NO_FILTERS, type RecipeFilters } from "./recipeFilters";
 
 // ラベルの6色（DB設計.md 3.5）
 export type LabelColor = "green" | "yellow" | "orange" | "red" | "purple" | "blue";
@@ -146,8 +147,9 @@ function toRecipeDetail(json: RecipeDetailJson): RecipeDetail {
 }
 
 // レシピの一覧を取る。毎回、最新を取りに行く（キャッシュしない）
-export async function fetchRecipes(): Promise<RecipeList> {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes`, { cache: "no-store" });
+// 条件（検索・絞り込み）は Rails が DB で絞る（API設計.md 3.2。#36 の Q1）
+export async function fetchRecipes(filters: RecipeFilters = NO_FILTERS): Promise<RecipeList> {
+  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes${filtersToApiQuery(filters)}`, { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`レシピの一覧を取れませんでした（HTTP ${response.status}）`);
   }
