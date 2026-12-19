@@ -6,6 +6,7 @@ import { fetchRecipe, isHttpUrl, type RecipeDetail as RecipeDetailData } from "@
 import { CookedButton } from "./CookedButton";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { FavoriteButton } from "./FavoriteButton";
+import { ListBackLink } from "./ListBackLink";
 
 interface RecipeDetailProps {
   params: Promise<{ id: string }>;
@@ -26,7 +27,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
     console.error(`レシピ（${id}）を読み込めませんでした`, error);
     return (
       <>
-        <BackLink />
+        <ListBackLink />
         <div className="empty" role="alert">
           <p>レシピを読み込めませんでした</p>
           <p className="muted">しばらくしてから、もう一度開いてください</p>
@@ -40,7 +41,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
 
   return (
     <>
-      <BackLink />
+      <ListBackLink />
       <article className="detail">
         <header className="detail__head">
           <h1 className="page-title">{recipe.name}</h1>
@@ -93,15 +94,6 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
         )}
       </article>
     </>
-  );
-}
-
-// 条件（検索・絞り込み）はまだないので、いつも条件なしの一覧へ戻る
-function BackLink() {
-  return (
-    <Link className="back-link" href="/recipes">
-      ← 一覧に戻る
-    </Link>
   );
 }
 

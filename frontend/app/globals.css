@@ -382,6 +382,119 @@ textarea {
   border-radius: var(--radius);
 }
 
+/* 「条件をすべて外す」など、空の表示の中のボタン */
+.empty .button {
+  margin-top: 8px;
+}
+
+/* ---- S-01 検索と絞り込み（#36。試作品と同じ形） ---- */
+.search {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.search__input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+}
+
+.filters-toggle {
+  display: none; /* スマホだけで出す */
+}
+
+.filters {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.filters__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.filters__field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filters__name {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.filters select {
+  min-height: var(--tap);
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font: inherit;
+  color: inherit;
+}
+
+/* 「★だけ」：押すと切り替わるボタン */
+.toggle-button {
+  min-height: var(--tap);
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.toggle-button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+
+/* ラベルの絞り込み：押すと選ばれる札。選ぶと、札の色の枠が付く */
+.chip--toggle {
+  min-height: 40px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip--toggle[aria-pressed="true"] {
+  border-color: currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+/* 探している間の知らせ。ないときは場所を取らない */
+.search-status {
+  margin: 14px 0 0;
+  color: var(--muted);
+}
+
+.search-status:empty {
+  display: none;
+}
+
+/* 探している間は、前の一覧を薄くする */
+.search-results.is-pending {
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}
+
 /* ---- S-02 詳細 ---- */
 .detail__head {
   display: flex;
@@ -803,6 +916,20 @@ textarea {
 
   .page-title {
     font-size: 1.4rem;
+  }
+
+  /* 絞り込みは「絞り込み (2)」ボタンで開く（Q35） */
+  .filters-toggle {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+
+  .filters {
+    display: none;
+  }
+
+  .filters.is-open {
+    display: grid;
   }
 
   .card-grid {
