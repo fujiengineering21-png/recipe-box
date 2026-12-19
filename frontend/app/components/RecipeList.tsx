@@ -1,6 +1,13 @@
 import { connection } from "next/server";
-import { fetchRecipeChoices, type RecipeChoices } from "@/lib/organize";
-import { filtersToPath, hasFilters, keepExisting, parseFilters, type SearchParamsRecord } from "@/lib/recipeFilters";
+import { fetchRecipeChoices } from "@/lib/organize";
+import {
+  filtersToPath,
+  FOCUS_AFTER_REMOVE,
+  hasFilters,
+  keepExisting,
+  parseFilters,
+  type SearchParamsRecord,
+} from "@/lib/recipeFilters";
 import { fetchRecipes, type RecipeList as RecipeListData } from "@/lib/recipes";
 import { RecipeCard } from "./RecipeCard";
 import { ClearFiltersButton, RecipeSearch } from "./RecipeSearch";
@@ -19,34 +26,38 @@ export async function RecipeList({ searchParams }: RecipeListProps) {
   // 住所の条件を読む。形の違う条件は外す（#36 の Q2）
   const asked = parseFilters(await searchParams);
 
-  let choices: RecipeChoices;
-  let list: RecipeListData;
-  try {
-    // 選べるカテゴリー・ラベルと、一覧を同時に取りに行く
-    [choices, list] = await Promise.all([fetchRecipeChoices(), fetchRecipes(asked)]);
-  } catch (error: unknown) {
-    // 理由はサーバーの記録に残し、画面には日本語で知らせる（R-08）
-    console.error("レシピの一覧を読み込めませんでした", error);
-    return <LoadError />;
-  }
+  // 選べるカテゴリー・ラベルと、一覧を同時に取りに行く
+  // 片方が読めなくても、もう片方と検索欄は出す（打った文字や選んだ条件を消さないため）
+  const [choicesResult, listResult] = await Promise.allSettled([fetchRecipeChoices(), fetchRecipes(asked)]);
+  const choices = settledValue(choicesResult, "カテゴリーとラベルを読み込めませんでした");
+  let list = settledValue(listResult, "レシピの一覧を読み込めませんでした");
 
   // もうないカテゴリー・ラベルの番号も外す（ブックマークのあとで消したときなど）
   // 外した条件があったときだけ、その条件で取り直す（ふだんは1回で済む）
-  const filters = keepExisting(asked, choices.categories, choices.labels);
+  // カテゴリーとラベルを読めなかったときは、住所の条件をそのまま使う
+  const filters = choices === null ? asked : keepExisting(asked, choices.categories, choices.labels);
   if (filtersToPath(filters) !== filtersToPath(asked)) {
-    try {
-      list = await fetchRecipes(filters);
-    } catch (error: unknown) {
-      console.error("レシピの一覧を読み込めませんでした", error);
-      return <LoadError />;
-    }
+    const [retried] = await Promise.allSettled([fetchRecipes(filters)]);
+    list = settledValue(retried, "レシピの一覧を読み込めませんでした");
   }
 
   return (
-    <RecipeSearch filters={filters} categories={choices.categories} labels={choices.labels}>
-      <Results list={list} filtered={hasFilters(filters)} />
+    <RecipeSearch
+      filters={filters}
+      categories={choices?.categories ?? []}
+      labels={choices?.labels ?? []}
+      choicesFailed={choices === null}
+    >
+      {list === null ? <LoadError /> : <Results list={list} filtered={hasFilters(filters)} />}
     </RecipeSearch>
   );
+}
+
+// 取りに行った結果。失敗なら、理由をサーバーの記録に残して null（画面には日本語で知らせる。R-08）
+function settledValue<T>(result: PromiseSettledResult<T>, message: string): T | null {
+  if (result.status === "fulfilled") return result.value;
+  console.error(message, result.reason);
+  return null;
 }
 
 function LoadError() {
@@ -85,7 +96,10 @@ function Results({ list, filtered }: ResultsProps) {
 
   return (
     <>
-      <p className="result-count">{list.total}件</p>
+      {/* カードが消えたとき、入力の位置をここに移す（RecipeSearch）。そのため tabIndex={-1} */}
+      <p className="result-count" tabIndex={-1} {...{ [FOCUS_AFTER_REMOVE]: "" }}>
+        {list.total}件
+      </p>
       <div className="card-grid">
         {list.recipes.map((recipe) => (
           <RecipeCard key={recipe.id} recipe={recipe} />

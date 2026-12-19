@@ -27,7 +27,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
     console.error(`レシピ（${id}）を読み込めませんでした`, error);
     return (
       <>
-        <ListBackLink />
+        <ListBackLink recipeId={id} />
         <div className="empty" role="alert">
           <p>レシピを読み込めませんでした</p>
           <p className="muted">しばらくしてから、もう一度開いてください</p>
@@ -41,7 +41,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
 
   return (
     <>
-      <ListBackLink />
+      <ListBackLink recipeId={id} />
       <article className="detail">
         <header className="detail__head">
           <h1 className="page-title">{recipe.name}</h1>

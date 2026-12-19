@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useListPath } from "@/lib/listMemory";
 
+interface ListBackLinkProps {
+  recipeId: string; // 開いている詳細のレシピの番号（住所の番号のまま）
+}
+
 // 詳細（S-02）の「← 一覧に戻る」（画面設計.md 3.3）
-// 一覧から来たときは、そのときの条件の一覧へ。住所を直接開いたときは、条件なしの一覧へ
-export function ListBackLink() {
+// 一覧でこのレシピのカードを押して来たときは、そのときの条件の一覧へ。ほかは条件なしの一覧へ
+export function ListBackLink({ recipeId }: ListBackLinkProps) {
   return (
-    <Link className="back-link" href={useListPath()}>
+    <Link className="back-link" href={useListPath(recipeId)}>
       ← 一覧に戻る
     </Link>
   );

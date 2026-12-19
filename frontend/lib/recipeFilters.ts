@@ -13,6 +13,10 @@ const LABEL_FILTER_MAX = 30;
 // 番号として受け付ける形。1以上の数字だけ（API設計.md 4.2 と同じ）
 const ID_FORMAT = /^[1-9]\d*$/;
 
+// カードが消えたときに、入力の位置（フォーカス）を移す先の目印。一覧の件数に付ける
+// サーバーの部品（RecipeList）とブラウザの部品（RecipeSearch）の両方で使うので、ここに置く
+export const FOCUS_AFTER_REMOVE = "data-focus-after-remove";
+
 // 未分類を選ぶときの値
 export const UNCATEGORIZED = "none";
 

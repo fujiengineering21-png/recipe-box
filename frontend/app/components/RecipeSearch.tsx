@@ -9,14 +9,17 @@ import {
   useRef,
   useState,
   useTransition,
+  type FocusEvent,
   type FormEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react";
-import { rememberListPath } from "@/lib/listMemory";
+import { rememberListPath, rememberOpenedRecipe } from "@/lib/listMemory";
 import { LABEL_COLOR_NAMES } from "@/lib/organize";
 import {
   countFilters,
   filtersToPath,
+  FOCUS_AFTER_REMOVE,
   NO_FILTERS,
   normalizeQuery,
   SEARCH_MAX_LENGTH,
@@ -31,6 +34,9 @@ const SEARCH_WAIT_MS = 300;
 
 const FILTERS_ID = "recipe-filters";
 
+// カードの住所（/recipes/12）から、レシピの番号を取り出す
+const CARD_PATH = /^\/recipes\/([1-9]\d*)$/;
+
 // 「条件をすべて外す」（一覧の中にある）から呼ぶ
 const ClearFiltersContext = createContext<(() => void) | null>(null);
 
@@ -38,14 +44,15 @@ interface RecipeSearchProps {
   filters: RecipeFilters; // 住所から読んだ条件（使えないものは外してある）
   categories: Category[];
   labels: Label[];
-  children: ReactNode; // 件数とカード（サーバーで作ったもの）
+  choicesFailed: boolean; // カテゴリーとラベルを読み込めなかった
+  children: ReactNode; // 件数とカード、または読み込めなかった知らせ（サーバーで作ったもの）
 }
 
 // S-01 の検索欄と絞り込み（画面設計.md 3.2）
 // 条件を変えたら住所を書き換え、サーバーで一覧を作り直してもらう
 // - 住所は置き換える（router.replace）。「戻る」の履歴には積まない（#36 の Q4）
 // - 作り直している間は「探しています…」と出し、前の一覧を薄くする
-export function RecipeSearch({ filters, categories, labels, children }: RecipeSearchProps) {
+export function RecipeSearch({ filters, categories, labels, choicesFailed, children }: RecipeSearchProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const propsPath = filtersToPath(filters);
@@ -56,31 +63,53 @@ export function RecipeSearch({ filters, categories, labels, children }: RecipeSe
   const [text, setText] = useState(filters.q); // 検索欄の中の文字（まだ送っていないものも入る）
   const [composing, setComposing] = useState(false); // 日本語の変換中
   const [open, setOpen] = useState(false); // スマホで、絞り込みを開いているか
-  const [seenPath, setSeenPath] = useState(propsPath);
-  const [sentPath, setSentPath] = useState(propsPath);
   const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const lastFocusedRef = useRef<HTMLElement | null>(null); // 一覧の中で、最後に入力の位置があった所
 
-  // 住所が、この部品の外で変わったとき（「戻る」・上の帯の「レシピ」など）は、画面の条件をそろえる
-  // 自分で送った住所が返ってきたときは、何もしない（打っている途中の文字を消さないため）
-  if (propsPath !== seenPath) {
-    setSeenPath(propsPath);
-    if (propsPath !== sentPath) {
-      setSentPath(propsPath);
-      setShown(filters);
-      setText(filters.q);
-    }
+  // 送り終わったのに、サーバーが返した条件と画面の条件が違うときは、サーバーのほうにそろえる
+  // - 「戻る」・上の帯の「レシピ」など、この部品の外で住所が変わったとき
+  // - 選んだカテゴリーが、ほかのタブで消されていて、サーバーが外したとき（住所は前と同じになる）
+  // 送っている間はそろえない（押したばかりの条件を、古い返事で消さないため）
+  // 検索欄は、q が変わったときだけ書き換える（打っている途中の文字を消さないため）
+  if (!isPending && propsPath !== filtersToPath(shown)) {
+    if (filters.q !== shown.q) setText(filters.q);
+    setShown(filters);
   }
 
-  // 詳細の「← 一覧に戻る」のために、今の一覧の住所を覚える（#36 の Q3）
+  // 今の一覧の住所を覚えておく。カードを押したとき、その詳細の戻り先にする（#36 の Q3）
   useEffect(() => {
     rememberListPath(propsPath);
   }, [propsPath]);
 
+  // カードを押した：そのレシピの詳細の「← 一覧に戻る」を、今の一覧にする
+  function rememberCard(event: MouseEvent<HTMLDivElement>) {
+    if (!(event.target instanceof Element)) return;
+    const href = event.target.closest("a.card__link")?.getAttribute("href");
+    const id = href ? CARD_PATH.exec(href)?.[1] : undefined;
+    if (id) rememberOpenedRecipe(id);
+  }
+
+  // 一覧の中で、入力の位置がどこにあったかを覚える
+  function trackFocus(event: FocusEvent<HTMLDivElement>) {
+    lastFocusedRef.current = event.target;
+  }
+
+  // 入力の位置があったカードが消えたら（★だけで★を外した・ほかの画面で消された）、件数に移す
+  // 件数がない（0件）ときは検索欄へ。入力の位置が、ページのどこにもなくならないようにするため
+  useEffect(() => {
+    const last = lastFocusedRef.current;
+    if (last === null || last.isConnected) return;
+    lastFocusedRef.current = null;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const count = resultsRef.current?.querySelector<HTMLElement>(`[${FOCUS_AFTER_REMOVE}]`);
+    (count ?? searchRef.current)?.focus();
+  });
+
   function go(next: RecipeFilters) {
-    const path = filtersToPath(next);
     setShown(next);
-    setSentPath(path);
-    startTransition(() => router.replace(path, { scroll: false }));
+    startTransition(() => router.replace(filtersToPath(next), { scroll: false }));
   }
 
   // 検索欄のほかの条件を変えたとき。打ったばかりの文字も一緒に送る（変換中の文字は送らない）
@@ -152,22 +181,30 @@ export function RecipeSearch({ filters, categories, labels, children }: RecipeSe
       </form>
 
       <div id={FILTERS_ID} className={open ? "filters is-open" : "filters"}>
+        {choicesFailed && (
+          <ChoicesError
+            hiddenConditions={shown.category !== "all" || shown.labels.length > 0}
+            onClear={() => change({ category: "all", labels: [] })}
+          />
+        )}
         <div className="filters__row">
-          <label className="filters__field">
-            <span className="filters__name">カテゴリー</span>
-            <select
-              value={String(shown.category)}
-              onChange={(event) => change({ category: readCategoryValue(event.target.value) })}
-            >
-              <option value="all">すべて</option>
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                </option>
-              ))}
-              <option value={UNCATEGORIZED}>未分類</option>
-            </select>
-          </label>
+          {!choicesFailed && (
+            <label className="filters__field">
+              <span className="filters__name">カテゴリー</span>
+              <select
+                value={String(shown.category)}
+                onChange={(event) => change({ category: readCategoryValue(event.target.value) })}
+              >
+                <option value="all">すべて</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                  </option>
+                ))}
+                <option value={UNCATEGORIZED}>未分類</option>
+              </select>
+            </label>
+          )}
           <button
             type="button"
             className="toggle-button"
@@ -190,10 +227,37 @@ export function RecipeSearch({ filters, categories, labels, children }: RecipeSe
       <p className="search-status" role="status">
         {isPending ? "探しています…" : ""}
       </p>
-      <div className={isPending ? "search-results is-pending" : "search-results"} aria-busy={isPending}>
+      {/* カードを押したら覚える（rememberCard）。入力の位置の行き先も見張る（trackFocus） */}
+      <div
+        ref={resultsRef}
+        className={isPending ? "search-results is-pending" : "search-results"}
+        aria-busy={isPending}
+        onClickCapture={rememberCard}
+        onFocus={trackFocus}
+      >
         {children}
       </div>
     </ClearFiltersContext>
+  );
+}
+
+interface ChoicesErrorProps {
+  hiddenConditions: boolean; // 画面に出せないカテゴリー・ラベルの条件を、使っているか
+  onClear: () => void;
+}
+
+// カテゴリーとラベルを読み込めなかったとき。一覧と検索欄・★だけは、そのまま使える
+// 住所のカテゴリー・ラベルの条件は、そのまま使う。選ぶ欄を出せないので、外すボタンを出す
+function ChoicesError({ hiddenConditions, onClear }: ChoicesErrorProps) {
+  return (
+    <div className="filters__error" role="alert">
+      <p>カテゴリーとラベルを読み込めませんでした。しばらくしてから、開き直してください</p>
+      {hiddenConditions && (
+        <button type="button" className="button button--small" onClick={onClear}>
+          カテゴリーとラベルの条件を外す
+        </button>
+      )}
+    </div>
   );
 }
 
