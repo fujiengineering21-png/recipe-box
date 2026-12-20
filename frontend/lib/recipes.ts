@@ -148,8 +148,12 @@ function toRecipeDetail(json: RecipeDetailJson): RecipeDetail {
 
 // レシピの一覧を取る。毎回、最新を取りに行く（キャッシュしない）
 // 条件（検索・絞り込み）は Rails が DB で絞る（API設計.md 3.2。#36 の Q1）
+// つながらない・時間切れ・形が違うなど、失敗はエラーにする
 export async function fetchRecipes(filters: RecipeFilters = NO_FILTERS): Promise<RecipeList> {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes${filtersToApiQuery(filters)}`, { cache: "no-store" });
+  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes${filtersToApiQuery(filters)}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`レシピの一覧を取れませんでした（HTTP ${response.status}）`);
   }
@@ -163,12 +167,15 @@ export async function fetchRecipes(filters: RecipeFilters = NO_FILTERS): Promise
 }
 
 // レシピを1件取る。ないときは null（画面は S-10 を出す）
-// つながらない・形が違うなど、ほかの失敗はエラーにする
+// つながらない・時間切れ・形が違うなど、ほかの失敗はエラーにする
 export async function fetchRecipe(id: string): Promise<RecipeDetail | null> {
   // 形の違う番号は、API を呼ばずに「ない」にする（住所に変な文字を混ぜて送らないため）
   if (!RECIPE_ID_FORMAT.test(id)) return null;
 
-  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes/${id}`, { cache: "no-store" });
+  const response = await fetch(`${apiBaseUrl()}/api/v1/recipes/${id}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
+  });
   if (response.status === 404) return null;
   if (!response.ok) {
     throw new Error(`レシピを取れませんでした（HTTP ${response.status}）`);
@@ -226,6 +233,11 @@ const RECIPE_GONE_MESSAGE = "このレシピは見つかりません。削除さ
 
 // 保存の返事を待つ長さの上限（ミリ秒）。返事がないまま「保存中…」で止まらないようにする
 export const SAVE_TIMEOUT_MS = 10_000;
+
+// 読み込みの返事を待つ長さの上限（ミリ秒）。返事がないまま「読み込み中…」で止まらないようにする
+// 保存と同じ10秒（API設計.md 1.5）
+// 読み込みは何も変えないので、時間切れも「読み込めませんでした」と同じに扱う
+export const LOAD_TIMEOUT_MS = 10_000;
 
 // 保存できたときの返事から、レシピの番号を取り出す。取れなければ null
 // 保存はもう済んでいるので、番号のほかの形が違っていても成功として扱う
