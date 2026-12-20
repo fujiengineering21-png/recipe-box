@@ -1,0 +1,40 @@
+# 裏側（Rails）のサービス。server-setup.sh が /etc/systemd/system に置く
+# 待ち受けは 127.0.0.1:3001 だけ（backend/config/puma.rb）。nginx からは中継しない
+[Unit]
+Description=Recipe Box API (Rails)
+After=network-online.target
+Wants=network-online.target
+# 起動に続けて失敗したら、5回で諦める（5秒ごとにパラメータストアを呼び続けない）
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=recipe-box
+Group=recipe-box
+WorkingDirectory=/opt/recipe-box/current/backend
+# DB_HOST・DB_SSL_CA・AWS_REGION（秘密ではない値だけ）
+EnvironmentFile=/etc/recipe-box/env
+Environment=RAILS_ENV=production
+# 公開デモは今は http で開く（backend/config/environments/production.rb）
+Environment=RAILS_FORCE_SSL=false
+Environment=RAILS_LOG_LEVEL=info
+# t3.micro のメモリ（1GB）に合わせ、プロセス1つ・スレッド3つで動かす
+Environment=RAILS_MAX_THREADS=3
+Environment=WEB_CONCURRENCY=0
+Environment=MALLOC_ARENA_MAX=2
+Environment=BUNDLE_PATH=/opt/recipe-box/shared/bundle
+Environment=BUNDLE_DEPLOYMENT=true
+Environment=BUNDLE_WITHOUT=development:test:personal
+Environment=PATH=/opt/ruby/4.0.10/bin:/usr/local/bin:/usr/bin
+ExecStart=/opt/recipe-box/current/infra/deploy/with-secrets.sh bundle exec puma -C config/puma.rb
+Restart=on-failure
+RestartSec=5
+# メモリが足りなくなったときは、sshd などより先に、このサービスを止めてもらう
+OOMScoreAdjust=500
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

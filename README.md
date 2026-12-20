@@ -27,11 +27,17 @@
 - 同時には動かさない（どちらも 3001 番を使う）
 - 手順は backend/README.md の「自分用のデータベース」
 
-公開デモ用（3つ目）は、公開のときに AWS に作ります。
+公開デモ用（3つ目）は、AWS にあります（#44・#46・#48）。
 
-- 作り方は infra/terraform にある（Terraform。#44）
-- まだ AWS には作っていない（apply はしていない）
-- 中身と料金のめやすは docs/技術スタック.md 6.2
+- 入口は自分の IP だけ。今は他の人には見えない
+- AWS の作り方：infra/terraform（Terraform）
+- アプリの載せ方：infra/deploy
+  - 初回：install-runtimes.sh を EC2 で流す（使い方はファイルの頭）
+  - 初回：`bash infra/deploy/deploy.sh --create-db-user`
+  - 2回目から：`bash infra/deploy/deploy.sh`
+  - 手元の Node.js は 26.15.0 にしておく
+- EC2 は起動から180分で止まる。RDS は自動では止まらない
+- 中身・料金・載せ方の考え方：docs/技術スタック.md 6.2
 
 ---
 

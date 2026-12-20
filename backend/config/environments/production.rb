@@ -1,4 +1,6 @@
 require "active_support/core_ext/integer/time"
+require "ipaddr"
+require_relative "../../lib/middleware/loopback_only"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -18,11 +20,16 @@ Rails.application.configure do
   # Enable serving of images, stylesheets, and JavaScripts from an asset server.
   # config.asset_host = "http://assets.example.com"
 
+  # 公開デモ（AWS）は、今は http で開く（#48）
+  # サーバーの起動の設定（infra/deploy/recipe-box-api.service）で RAILS_FORCE_SSL=false にする
+  # "false" と書いたときだけ外す。何も書かない・書き間違いのときは、https を求める（Rails の標準のまま）
+  force_ssl = ENV["RAILS_FORCE_SSL"] != "false"
+
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
-  config.assume_ssl = true
+  config.assume_ssl = force_ssl
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
-  config.force_ssl = true
+  config.force_ssl = force_ssl
 
   # Skip http-to-https redirect for the default health check endpoint.
   # config.ssl_options = { redirect: { exclude: ->(request) { request.path == "/up" } } }
@@ -53,12 +60,12 @@ Rails.application.configure do
   # Only use :id for inspections in production.
   config.active_record.attributes_for_inspect = [ :id ]
 
-  # Enable DNS rebinding protection and other `Host` header attacks.
-  # config.hosts = [
-  #   "example.com",     # Allow requests from example.com
-  #   /.*\.example\.com/ # Allow requests from subdomains like `www.example.com`
-  # ]
-  #
-  # Skip DNS rebinding protection for the default health check endpoint.
-  # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
+  # 公開デモでは、Rails に話しかけるのは、同じサーバーの Next.js だけ（#48）
+  # ブラウザは Next.js にだけつなぐ。nginx も Rails へは中継しない
+  # そのため、受け付ける住所の名前と、つないできた相手を、サーバーの中だけにする
+  config.hosts = [ "localhost", IPAddr.new("127.0.0.1"), IPAddr.new("::1") ]
+
+  # サーバーの外から来たものは、403 で断る（lib/middleware/loopback_only.rb）
+  # 待ち受け先を 127.0.0.1 にしている（config/puma.rb）ので、2つめの守り
+  config.middleware.insert_before 0, LoopbackOnly
 end

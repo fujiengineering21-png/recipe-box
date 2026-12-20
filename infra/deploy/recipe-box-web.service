@@ -1,0 +1,33 @@
+# 表側（Next.js）のサービス。server-setup.sh が /etc/systemd/system に置く
+# 待ち受けは 127.0.0.1:3000 だけ。外からは nginx（80番）が中継する
+[Unit]
+Description=Recipe Box Web (Next.js)
+After=network-online.target recipe-box-api.service
+Wants=network-online.target
+# 起動に続けて失敗したら、5回で諦める（5秒ごとにパラメータストアを呼び続けない）
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+User=recipe-box
+Group=recipe-box
+WorkingDirectory=/opt/recipe-box/current/frontend
+Environment=NODE_ENV=production
+Environment=NEXT_TELEMETRY_DISABLED=1
+# 裏側の住所。サーバーの中だけでつなぐ
+Environment=API_BASE_URL=http://127.0.0.1:3001
+# t3.micro のメモリ（1GB）に合わせ、使うメモリの上限を決める
+Environment=NODE_OPTIONS=--max-old-space-size=256
+Environment=PATH=/opt/node/26.15.0/bin:/usr/bin
+ExecStart=/opt/node/26.15.0/bin/node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
+Restart=on-failure
+RestartSec=5
+# メモリが足りなくなったときは、sshd などより先に、このサービスを止めてもらう
+OOMScoreAdjust=500
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
