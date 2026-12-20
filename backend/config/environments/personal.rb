@@ -19,6 +19,19 @@ Rails.application.configure do
   # いちばん先に置き、ほかのどの処理よりも前に断る
   config.middleware.insert_before 0, LoopbackOnly
 
+  # 鍵（secret_key_base）は、開発用と同じく、手元のファイル（tmp/local_secret.txt）に置く
+  # Rails は development と test 以外では、鍵を credentials（master.key で開く）から読む
+  # そのままだと、master.key をなくしたときや、新しく取ってきたときに、自分用が起動しない
+  # SECRET_KEY_BASE が入っていれば、そちらを使う
+  config.secret_key_base = ENV["SECRET_KEY_BASE"].presence || begin
+    key_file = Rails.root.join("tmp/local_secret.txt")
+    unless key_file.exist?
+      key_file.dirname.mkpath
+      key_file.binwrite(SecureRandom.hex(64))
+    end
+    key_file.binread
+  end
+
   # 画面の作りを調べるための、ログの細かい情報は出さない
   # ログ（log/personal.log）に、本物のレシピが余分に残らないようにする
   config.active_record.verbose_query_logs = false
