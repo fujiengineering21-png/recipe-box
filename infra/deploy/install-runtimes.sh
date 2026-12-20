@@ -32,6 +32,8 @@ install_node() {
     echo "Node.js ${NODE_VERSION} は入っている"
     return
   fi
+  # 公式の Node.js は libatomic を使う。Amazon Linux 2023 には初めから入っていない
+  dnf install -y -q libatomic
   local work name
   work=$(mktemp -d)
   name="node-v${NODE_VERSION}-linux-x64.tar.xz"
