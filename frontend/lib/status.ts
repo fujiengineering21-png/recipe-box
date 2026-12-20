@@ -21,7 +21,7 @@ function readEnvironment(body: unknown): ServerEnvironment | null {
   return isServerEnvironment(environment) ? environment : null;
 }
 
-// 環境の名前を返す。つながらない・形が違うときは null（印は出さない）
+// 環境の名前を返す。つながらない・形が違うときは null（画面は「DB を確認できません」の印を出す）
 // 印は飾りなので、ここで失敗しても画面は止めない。レシピの一覧などが、それぞれ失敗を知らせる
 export async function fetchServerEnvironment(): Promise<ServerEnvironment | null> {
   try {
