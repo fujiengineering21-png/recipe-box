@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
-import { fetchRecipe, isHttpUrl, type RecipeDetail as RecipeDetailData } from "@/lib/recipes";
+import { getRecipeForPage } from "@/lib/recipeDetailCache";
+import { isHttpUrl, type RecipeDetail as RecipeDetailData } from "@/lib/recipes";
 import { CookedButton } from "./CookedButton";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { FavoriteButton } from "./FavoriteButton";
@@ -22,7 +23,8 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
 
   let recipe: RecipeDetailData | null;
   try {
-    recipe = await fetchRecipe(id);
+    // タブの題名（generateMetadata）と同じ1回の読み込みを使う
+    recipe = await getRecipeForPage(id);
   } catch (error: unknown) {
     // 理由はサーバーの記録に残し、画面には日本語で知らせる（R-08）
     console.error(`レシピ（${id}）を読み込めませんでした`, error);
