@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# 自分用の DB（本物のレシピ）の控えを取る（機能一覧.md F-61）
+#
+# 使い方：backend の中で bin/personal-backup
+#   - 自分用の DB（compose.personal.yaml）を起動してから動かす
+#   - 控えは、リポジトリの外に置く（本物のレシピを GitHub に上げないため）
+#     ふつうは ~/Documents/RecipeBox-backups
+#     変えたいときは RECIPE_BOX_BACKUP_DIR に置き場所を入れる
+#   - 1回で1つのファイル（recipe-box-personal-日付-時刻.sql.gz）を作る。前の控えは消さない
+#
+# パスワードは、コンテナの中の変数から読む。画面とこのファイルには出さない
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+
+# 自分用の DB のコンテナの名前（compose.personal.yaml の name と同じ）
+# 確かめるときだけ、試し用の名前に変える
+PROJECT="${RECIPE_BOX_PERSONAL_PROJECT:-recipe-box-personal}"
+COMPOSE=(docker compose -f compose.personal.yaml -p "$PROJECT")
+BACKUP_DIR="${RECIPE_BOX_BACKUP_DIR:-$HOME/Documents/RecipeBox-backups}"
+
+fail() {
+  echo "控えを取れませんでした：$1" >&2
+  exit 1
+}
+
+# 1. 自分用の DB が動いているかを確かめる
+if [ -z "$("${COMPOSE[@]}" ps --status running -q db 2>/dev/null)" ]; then
+  fail "自分用の DB が動いていません（docker compose -f compose.personal.yaml up -d で起動してください）"
+fi
+
+# 2. 置き場所を作る。自分だけが読める形にする
+case "$BACKUP_DIR" in
+  /*) ;;
+  *) fail "RECIPE_BOX_BACKUP_DIR は / で始まる場所にしてください" ;;
+esac
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+
+# 3. 控えを書く。同じ名前のファイルがあれば、前の控えを守るため、何もしないで止める
+file="$BACKUP_DIR/recipe-box-personal-$(date +%Y%m%d-%H%M%S).sql.gz"
+[ ! -e "$file" ] || fail "同じ名前の控え（${file}）がすでにあります。1秒待ってから、もう一度動かしてください"
+set -o noclobber
+# --single-transaction：書き込みを止めずに、ある時点のそろった中身を取る
+# --no-tablespaces：アプリ専用の利用者は、表の置き場所の情報を読む権限を持たないため
+# --skip-masking-policies：同じ理由。このアプリは masking を使っていない
+# mysqldump は、読めない所があっても「成功」で終わることがある
+# そのため、知らせの文が1行でも出たら失敗にする
+if ! messages=$( { "${COMPOSE[@]}" exec -T db sh -c \
+  'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --skip-masking-policies --set-gtid-purged=OFF --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  | gzip -9 > "$file"; } 2>&1 ); then
+  fail "書き出しの途中で止まりました。${file} は使えません（消してください）：${messages}"
+fi
+set +o noclobber
+[ -z "$messages" ] || fail "書き出しで知らせが出ました。${file} は使えません（消してください）：${messages}"
+
+# 4. 書いたものが読めるか、最後まで書けたかを確かめる
+gzip -t "$file" 2>/dev/null || fail "${file} が壊れています（消してください）"
+gzip -dc "$file" | tail -n 1 | grep -q '^-- Dump completed' \
+  || fail "${file} は最後まで書けていません（消してください）"
+
+echo "控えを取りました：${file}（$(du -h "$file" | cut -f1)）"

@@ -19,6 +19,8 @@ Rails.application.routes.draw do
       # カテゴリーとラベルの一覧・作る・変える・消す（docs/API設計.md 8章・9章）
       # 1つずつを返す API（show）は使う画面がないので作らない
       resources :categories, :labels, only: [ :index, :create, :update, :destroy ]
+      # 今つないでいる DB の種類（docs/API設計.md 12章。F-61）。GET だけを受け付ける
+      resource :status, only: [ :show ]
     end
   end
 

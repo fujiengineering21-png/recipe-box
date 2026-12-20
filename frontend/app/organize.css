@@ -46,6 +46,23 @@
   font-weight: 700;
 }
 
+/* ---- 上の帯の「開発用」の印（画面設計.md 3.1。F-61） ----
+   開発用の DB につないでいるときだけ出る。自分用（本物のレシピ）では出ない
+   色だけに頼らず、文字で「開発用」と書く */
+.env-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border: 2px dashed var(--text);
+  border-radius: 999px;
+  background: #fff3c4;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
 /* ---- S-05 整理 ---- */
 .organize-grid {
   display: grid;
@@ -242,6 +259,25 @@
 @media (max-width: 640px) {
   .site-header__link {
     padding: 0 10px;
+  }
+
+  /* 狭い幅では、印を帯の2行目に回す。ロゴと「レシピ」「整理」は1行目のまま
+     印は開発用のときだけ出るので、自分用（本物のレシピ）の帯の高さは変わらない */
+  .site-header__inner {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  /* 印があって2行になるときだけ、ロゴが上の端に寄らないよう余白を足す */
+  .site-header__inner:has(.env-badge) {
+    padding-top: 8px;
+  }
+
+  .env-badge {
+    order: 1;
+    margin-bottom: 8px;
+    padding: 1px 8px;
+    font-size: 13px;
   }
 
   .organize-grid {

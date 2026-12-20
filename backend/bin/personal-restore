@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# 自分用の DB（本物のレシピ）を、控えの中身に戻す（機能一覧.md F-61）
+#
+# 使い方：backend の中で bin/personal-restore 控えのファイル
+#   例：bin/personal-restore ~/Documents/RecipeBox-backups/recipe-box-personal-20261219-210000.sql.gz
+#   - 今の中身は、控えの中身に置き換わる
+#   - 戻す前に、今の中身の控えを自動で取る（bin/personal-backup）
+#   - ターミナルで本人が yes と入力したときだけ動く
+#   - 戻したあとは RAILS_ENV=personal bin/rails db:migrate で、表の形を最新にする
+set -euo pipefail
+umask 077
+
+cd "$(dirname "$0")/.."
+
+PROJECT="${RECIPE_BOX_PERSONAL_PROJECT:-recipe-box-personal}"
+COMPOSE=(docker compose -f compose.personal.yaml -p "$PROJECT")
+
+fail() {
+  echo "戻せませんでした：$1" >&2
+  exit 1
+}
+
+# 1. 控えのファイルを確かめる
+[ "$#" -eq 1 ] || fail "控えのファイルを1つ指定してください（例：bin/personal-restore ~/Documents/RecipeBox-backups/….sql.gz）"
+file="$1"
+[ -f "$file" ] && [ -r "$file" ] || fail "${file} が見つからないか、読めません"
+gzip -t "$file" 2>/dev/null || fail "${file} は壊れているか、.sql.gz の形ではありません"
+gzip -dc "$file" | tail -n 1 | grep -q '^-- Dump completed' \
+  || fail "${file} は最後まで書けていない控えです"
+# 自分用の DB から取った控えだけを受け付ける（開発用の見本のデータを、本物に混ぜないため。R-40）
+# 先頭の5行だけを読む。head が先に終わると gzip が途中で止められるので、その失敗は気にしない
+header=$(gzip -dc "$file" 2>/dev/null | head -n 5 || true)
+grep -q 'Database: recipe_box_personal$' <<< "$header" \
+  || fail "${file} は自分用の DB（recipe_box_personal）の控えではありません"
+
+# 2. 本人がターミナルで動かしているかを確かめる（ほかのプログラムから自動で動かさない）
+[ -t 0 ] || fail "この操作は、ターミナルで本人が入力するときだけ動きます"
+
+# 3. 自分用の DB が動いているかを確かめる
+if [ -z "$("${COMPOSE[@]}" ps --status running -q db 2>/dev/null)" ]; then
+  fail "自分用の DB が動いていません（docker compose -f compose.personal.yaml up -d で起動してください）"
+fi
+
+# 4. 本人に確かめる
+echo "自分用の DB（本物のレシピ）の中身を、次の控えの中身に置き換えます。"
+echo "  控え：${file}"
+echo "  その前に、今の中身の控えを自動で取ります。"
+printf "続けるなら yes と入力してください："
+read -r answer
+[ "$answer" = "yes" ] || fail "yes ではなかったので、何もしませんでした"
+
+# 5. 今の中身の控えを取る。取れなければ、戻さない
+bin/personal-backup || fail "今の中身の控えを取れなかったので、何もしませんでした"
+
+# 6. 戻す
+gzip -dc "$file" | "${COMPOSE[@]}" exec -T db sh -c \
+  'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
+  || fail "戻す途中で止まりました。上の「控えを取りました」のファイルで、戻し直してください"
+
+echo "戻しました：${file}"
+echo "次に、表の形を最新にしてください：RAILS_ENV=personal bin/rails db:migrate"

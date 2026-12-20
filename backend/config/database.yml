@@ -1,6 +1,6 @@
 # MySQL 9.7.4 に trilogy でつなぐ（docs/技術スタック.md）
 #
-# 開発とテスト：backend/compose.yaml で動かす MySQL につなぐ
+# 開発とテスト：backend/compose.yaml で動かす MySQL につなぐ（3307 番）
 #   - パスワードは .env の DB_PASSWORD から読む（dotenv が読み込む）
 #   - パスワードをこのファイルに直接書かない
 #
@@ -26,6 +26,17 @@ development:
 test:
   <<: *default
   database: recipe_box_test
+
+# 自分用：本物のレシピを入れる DB（機能一覧.md F-61・R-40）
+#   - 起動：RAILS_ENV=personal bin/rails server
+#   - backend/compose.personal.yaml で動かす、別の MySQL（3308 番）につなぐ
+#   - パスワードは .env の PERSONAL_DB_PASSWORD から読む（開発用とは別の値）
+#   - 消す・作り直す操作は、Rails が止める（config/application.rb の protected_environments）
+personal:
+  <<: *default
+  database: recipe_box_personal
+  password: <%= ENV["PERSONAL_DB_PASSWORD"] %>
+  port: 3308
 
 # 本番（公開デモ）の接続先は、公開の準備の時に決める
 # 値はすべて環境変数から読む

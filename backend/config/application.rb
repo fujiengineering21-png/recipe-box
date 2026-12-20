@@ -38,6 +38,10 @@ module Backend
     # Show error messages in Japanese (R-04, R-05, R-08). Translations come from rails-i18n.
     config.i18n.available_locales = [ :ja ]
     config.i18n.default_locale = :ja
+    # Real recipes live in "personal" (docs/機能一覧.md F-61, R-40).
+    # Rails refuses db:drop, db:reset, db:schema:load and db:truncate_all there, like production.
+    # Never bypass this with DISABLE_DATABASE_ENVIRONMENT_CHECK.
+    config.active_record.protected_environments = %w[production personal]
     # config.eager_load_paths << Rails.root.join("extras")
 
     # Only loads a smaller set of middleware suitable for API only apps.

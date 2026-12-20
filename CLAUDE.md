@@ -123,9 +123,14 @@ GitHub での作業は、次の順で進める。
 - 決めた番号
   - 裏側（Rails）：3001（backend/config/puma.rb）
   - 表側（Next.js）：3000（frontend/package.json の dev と start）
-  - データベース（MySQL）：3307（backend/compose.yaml）
+  - 開発用のデータベース（MySQL）：3307（backend/compose.yaml）
     - 自分の PC（127.0.0.1）からだけつなげる
     - Mac に別の MySQL を入れたときの 3306 と重ねないため
+  - 自分用のデータベース（MySQL）：3308（backend/compose.personal.yaml）
+    - 本物のレシピが入る。12章の決まりを守る
+- どのサーバーも、自分の PC からだけ待ち受ける
+  - Rails の personal は backend/config/puma.rb で localhost に決めている
+  - Next.js は package.json の -H 127.0.0.1
 - TaskBoard と重なる番号は使わない
   - 8080・5173・5433・80
 - 決めたあとは、別の番号で起動しない
@@ -146,3 +151,23 @@ GitHub での作業は、次の順で進める。
   - 前に「はい」をもらっていても、毎回確かめる
 - `python3`・`bash -c` などで包んで、確認を通らない形で動かさない
 - 守りは `.claude/settings.json` の `ask`
+
+---
+
+## 12. 自分用のデータベースに触らない
+
+自分用のデータベースには、本物のレシピが入っている（機能一覧 F-61）。
+
+- Claude は、自分用のデータベースを起動しない・読まない・書かない
+  - `RAILS_ENV=personal` を付けたコマンドを動かさない
+  - `docker compose -f compose.personal.yaml` を動かさない
+  - `bin/personal-backup`・`bin/personal-restore` を動かさない
+  - 3308 番につながない
+  - backend/log/personal.log と、控えのファイルを読まない
+- 確かめは、開発用か、試し用の名前で行う
+  - 試し用：`docker compose -f compose.personal.yaml -p recipe-box-personal-test`
+  - 試し用のパスワードは、シェルの変数で渡す。.env は読まない
+  - 終わったら、試し用だけを `down -v` で消す
+  - 本物の recipe-box-personal のボリュームがないことを確かめる
+- 自分用を使う作業が要るときは、手順を見せて、ユーザーに頼む
+- 守りを外す DISABLE_DATABASE_ENVIRONMENT_CHECK は使わない
