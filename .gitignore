@@ -40,6 +40,10 @@ crash.log
 
 *.dump
 *.sql.gz
+# 圧縮していない控え（gzip -d で戻したもの）も入れない
+*.sql
+# ただし、開発用の DB を作るときに使う、手で書いた SQL は入れる
+!backend/db/docker-init/*.sql
 dumps/
 backups/
 mysql-data/
