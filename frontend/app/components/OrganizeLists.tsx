@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { fetchCategories, fetchLabels, type CategoryItem, type LabelItem, type OrganizeList } from "@/lib/organize";
+import { LoadError } from "./LoadError";
 import { OrganizeSection } from "./OrganizeSection";
 
 // S-05 整理の中身。カテゴリーとラベルの一覧を API から読んで、2つの欄に渡す
@@ -16,12 +17,7 @@ export async function OrganizeLists() {
   } catch (error: unknown) {
     // 理由はサーバーの記録に残し、画面には日本語で知らせる（R-08）
     console.error("カテゴリーとラベルを読み込めませんでした", error);
-    return (
-      <div className="empty" role="alert">
-        <p>カテゴリーとラベルを読み込めませんでした</p>
-        <p className="muted">しばらくしてから、もう一度開いてください</p>
-      </div>
-    );
+    return <LoadError message="カテゴリーとラベルを読み込めませんでした" />;
   }
 
   return (

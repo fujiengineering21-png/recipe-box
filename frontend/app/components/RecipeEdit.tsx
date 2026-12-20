@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { choicesKey, fetchRecipeChoices, type RecipeChoices } from "@/lib/organize";
 import { fetchRecipe, type RecipeDetail } from "@/lib/recipes";
+import { LoadError } from "./LoadError";
 import { RecipeForm } from "./RecipeForm";
 
 interface RecipeEditProps {
@@ -34,10 +35,7 @@ export async function RecipeEdit({ params }: RecipeEditProps) {
         <Link className="back-link" href="/recipes">
           ← 一覧に戻る
         </Link>
-        <div className="empty" role="alert">
-          <p>レシピを読み込めませんでした</p>
-          <p className="muted">しばらくしてから、もう一度開いてください</p>
-        </div>
+        <LoadError message="レシピを読み込めませんでした" />
       </>
     );
   }

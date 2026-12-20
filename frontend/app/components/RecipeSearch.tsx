@@ -28,6 +28,7 @@ import {
   type RecipeFilters,
 } from "@/lib/recipeFilters";
 import type { Category, Label } from "@/lib/recipes";
+import { ReloadButton } from "./ReloadButton";
 
 // 入力が止まってから、絞るまでの待ち時間（R-20。試作品と同じ 0.3秒）
 const SEARCH_WAIT_MS = 300;
@@ -45,6 +46,9 @@ interface RecipeSearchProps {
   categories: Category[];
   labels: Label[];
   choicesFailed: boolean; // カテゴリーとラベルを読み込めなかった
+  // 絞り込みの中に「もう一度読み込む」を出すか
+  // 一覧も読めなかったときは、一覧の知らせの側に1つだけ出す（同じボタンを2つ並べないため）
+  showChoicesReload: boolean;
   children: ReactNode; // 件数とカード、または読み込めなかった知らせ（サーバーで作ったもの）
 }
 
@@ -52,7 +56,7 @@ interface RecipeSearchProps {
 // 条件を変えたら住所を書き換え、サーバーで一覧を作り直してもらう
 // - 住所は置き換える（router.replace）。「戻る」の履歴には積まない（#36 の Q4）
 // - 作り直している間は「探しています…」と出し、前の一覧を薄くする
-export function RecipeSearch({ filters, categories, labels, choicesFailed, children }: RecipeSearchProps) {
+export function RecipeSearch({ filters, categories, labels, choicesFailed, showChoicesReload, children }: RecipeSearchProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const propsPath = filtersToPath(filters);
@@ -180,13 +184,16 @@ export function RecipeSearch({ filters, categories, labels, choicesFailed, child
         </button>
       </form>
 
+      {/* 絞り込みの箱の外に出す。スマホでは箱が閉じていて、中に置くと知らせもボタンも見えないため */}
+      {choicesFailed && (
+        <ChoicesError
+          hiddenConditions={shown.category !== "all" || shown.labels.length > 0}
+          showReload={showChoicesReload}
+          onClear={() => change({ category: "all", labels: [] })}
+        />
+      )}
+
       <div id={FILTERS_ID} className={open ? "filters is-open" : "filters"}>
-        {choicesFailed && (
-          <ChoicesError
-            hiddenConditions={shown.category !== "all" || shown.labels.length > 0}
-            onClear={() => change({ category: "all", labels: [] })}
-          />
-        )}
         <div className="filters__row">
           {!choicesFailed && (
             <label className="filters__field">
@@ -243,15 +250,18 @@ export function RecipeSearch({ filters, categories, labels, choicesFailed, child
 
 interface ChoicesErrorProps {
   hiddenConditions: boolean; // 画面に出せないカテゴリー・ラベルの条件を、使っているか
+  showReload: boolean;
   onClear: () => void;
 }
 
 // カテゴリーとラベルを読み込めなかったとき。一覧と検索欄・★だけは、そのまま使える
 // 住所のカテゴリー・ラベルの条件は、そのまま使う。選ぶ欄を出せないので、外すボタンを出す
-function ChoicesError({ hiddenConditions, onClear }: ChoicesErrorProps) {
+function ChoicesError({ hiddenConditions, showReload, onClear }: ChoicesErrorProps) {
   return (
     <div className="filters__error" role="alert">
-      <p>カテゴリーとラベルを読み込めませんでした。しばらくしてから、開き直してください</p>
+      <p>カテゴリーとラベルを読み込めませんでした。しばらくしてから、もう一度読み込んでください</p>
+      {/* 作り直しても、検索欄に打った文字や選んだ★は消えない */}
+      {showReload && <ReloadButton small />}
       {hiddenConditions && (
         <button type="button" className="button button--small" onClick={onClear}>
           カテゴリーとラベルの条件を外す
