@@ -848,7 +848,23 @@ textarea {
 
 .dialog__title {
   margin: 0 0 16px;
+  /* 右上の × と重ならないよう、右をあける */
+  padding-right: calc(var(--tap) - 8px);
   font-weight: 700;
+}
+
+/* 右上の ×（画面設計.md 3.1）。「やめる」と同じ動き */
+.dialog__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.dialog__close:hover:not(:disabled) {
+  border-color: var(--line);
+  color: var(--text);
 }
 
 /* 削除の確認（S-04）の「元に戻せません」 */

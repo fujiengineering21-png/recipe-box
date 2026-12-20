@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { removeRecipe } from "../recipes/[id]/actions";
+import { DialogCloseButton } from "./DialogCloseButton";
 import { useToast } from "./Toast";
 
 const LIST_PATH = "/recipes";
@@ -89,12 +90,13 @@ export function DeleteRecipeButton({ id, name }: DeleteRecipeButtonProps) {
         className="dialog"
         aria-labelledby="delete-confirm-title"
         aria-describedby="delete-confirm-note"
-        // Esc キーで閉じたときも、「やめる」と同じにする
+        // Esc キー・× で閉じたときも、「やめる」と同じにする
         onCancel={(event) => {
           event.preventDefault();
           close();
         }}
       >
+        <DialogCloseButton onClick={close} disabled={isPending} />
         <p id="delete-confirm-title" className="dialog__title">
           「{name}」を削除しますか？
         </p>

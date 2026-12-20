@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
+import { DialogCloseButton } from "./DialogCloseButton";
 
 export interface DeleteTarget {
   name: string;
@@ -12,7 +13,7 @@ interface OrganizeDeleteDialogProps {
   pending: boolean;
   error: string | null;
   onConfirm: () => void; // 「削除する」
-  onCancel: () => void; // 「やめる」・Esc キー
+  onCancel: () => void; // 「やめる」・×・Esc キー
 }
 
 // S-06 カテゴリー・ラベル削除の確認（画面設計.md 3.7）
@@ -41,12 +42,13 @@ export function OrganizeDeleteDialog({ target, pending, error, onConfirm, onCanc
       className="dialog"
       aria-labelledby={`${idPrefix}-title`}
       aria-describedby={`${idPrefix}-note`}
-      // Esc キーで閉じたときも、「やめる」と同じにする
+      // Esc キー・× で閉じたときも、「やめる」と同じにする
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
       }}
     >
+      <DialogCloseButton onClick={onCancel} disabled={pending} />
       <p id={`${idPrefix}-title`} className="dialog__title">
         「{target?.name}」を削除しますか？
       </p>
