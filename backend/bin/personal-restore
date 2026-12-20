@@ -2,7 +2,7 @@
 # 自分用の DB（本物のレシピ）を、控えの中身に戻す（機能一覧.md F-61）
 #
 # 使い方：backend の中で bin/personal-restore 控えのファイル
-#   例：bin/personal-restore ~/Documents/RecipeBox-backups/recipe-box-personal-20261219-210000.sql.gz
+#   例：bin/personal-restore ~/dev-backups/recipe-box/recipe-box-personal-20261219-210000.sql.gz
 #   - 今の中身は、控えの中身に置き換わる
 #   - 戻す前に、今の中身の控えを自動で取る（bin/personal-backup）
 #   - ターミナルで本人が yes と入力したときだけ動く
@@ -21,7 +21,7 @@ fail() {
 }
 
 # 1. 控えのファイルを確かめる
-[ "$#" -eq 1 ] || fail "控えのファイルを1つ指定してください（例：bin/personal-restore ~/Documents/RecipeBox-backups/….sql.gz）"
+[ "$#" -eq 1 ] || fail "控えのファイルを1つ指定してください（例：bin/personal-restore ~/dev-backups/recipe-box/….sql.gz）"
 file="$1"
 [ -f "$file" ] && [ -r "$file" ] || fail "${file} が見つからないか、読めません"
 gzip -t "$file" 2>/dev/null || fail "${file} は壊れているか、.sql.gz の形ではありません"

@@ -4,7 +4,8 @@
 # 使い方：backend の中で bin/personal-backup
 #   - 自分用の DB（compose.personal.yaml）を起動してから動かす
 #   - 控えは、リポジトリの外に置く（本物のレシピを GitHub に上げないため）
-#     ふつうは ~/Documents/RecipeBox-backups
+#     ふつうは ~/dev-backups/recipe-box
+#     ~/Documents は iCloud と同期するので使わない（本物のレシピを iCloud に上げないため）
 #     変えたいときは RECIPE_BOX_BACKUP_DIR に置き場所を入れる
 #   - 1回で1つのファイル（recipe-box-personal-日付-時刻.sql.gz）を作る。前の控えは消さない
 #
@@ -18,7 +19,7 @@ cd "$(dirname "$0")/.."
 # 確かめるときだけ、試し用の名前に変える
 PROJECT="${RECIPE_BOX_PERSONAL_PROJECT:-recipe-box-personal}"
 COMPOSE=(docker compose -f compose.personal.yaml -p "$PROJECT")
-BACKUP_DIR="${RECIPE_BOX_BACKUP_DIR:-$HOME/Documents/RecipeBox-backups}"
+BACKUP_DIR="${RECIPE_BOX_BACKUP_DIR:-$HOME/dev-backups/recipe-box}"
 
 fail() {
   echo "控えを取れませんでした：$1" >&2

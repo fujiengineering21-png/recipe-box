@@ -110,7 +110,10 @@ API の中身は docs/API設計.md にあります。
 - `bin/personal-backup`
 - 自分用の MySQL を動かしてから行う
 - 控えは、リポジトリの外に置く
-  - ふつうは ~/Documents/RecipeBox-backups
+  - ふつうは ~/dev-backups/recipe-box（なければ自動で作る）
+  - ~/Documents は使わない
+    - この Mac では iCloud と同期するため
+    - 本物のレシピは、自分の PC だけに置く（要件定義書 Q14）
   - 場所を変えるとき：RECIPE_BOX_BACKUP_DIR に入れる
 - 1回で1つのファイルができる。前の控えは消さない
 - 自動で取る仕組みは、まだない。大きく直す前に取る
