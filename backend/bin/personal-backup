@@ -40,17 +40,23 @@ mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 
 # 3. 控えを書く。同じ名前のファイルがあれば、前の控えを守るため、何もしないで止める
-file="$BACKUP_DIR/recipe-box-personal-$(date +%Y%m%d-%H%M%S).sql.gz"
+# ファイル名は、どのコンテナから取ったか（$PROJECT）で始める
+# 本物は recipe-box-personal-日付、試し用は recipe-box-personal-test-日付 になり、見分けられる
+file="$BACKUP_DIR/${PROJECT}-$(date +%Y%m%d-%H%M%S).sql.gz"
 [ ! -e "$file" ] || fail "同じ名前の控え（${file}）がすでにあります。1秒待ってから、もう一度動かしてください"
 set -o noclobber
+# 1行目に、どのコンテナから取ったかの印を書く（bin/personal-restore が確かめる）
+# 試し用の控えを本物に戻したり、本物の控えを試し用に戻したりしないため
 # --single-transaction：書き込みを止めずに、ある時点のそろった中身を取る
 # --no-tablespaces：アプリ専用の利用者は、表の置き場所の情報を読む権限を持たないため
 # --skip-masking-policies：同じ理由。このアプリは masking を使っていない
 # mysqldump は、読めない所があっても「成功」で終わることがある
 # そのため、知らせの文が1行でも出たら失敗にする
-if ! messages=$( { "${COMPOSE[@]}" exec -T db sh -c \
-  'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --skip-masking-policies --set-gtid-purged=OFF --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
-  | gzip -9 > "$file"; } 2>&1 ); then
+if ! messages=$( { {
+  printf -- '-- recipe-box-backup project=%s\n' "$PROJECT"
+  "${COMPOSE[@]}" exec -T db sh -c \
+    'MYSQL_PWD="$MYSQL_PASSWORD" exec mysqldump --single-transaction --no-tablespaces --skip-masking-policies --set-gtid-purged=OFF --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"'
+} | gzip -9 > "$file"; } 2>&1 ); then
   fail "書き出しの途中で止まりました。${file} は使えません（消してください）：${messages}"
 fi
 set +o noclobber

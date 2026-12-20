@@ -27,9 +27,13 @@ file="$1"
 gzip -t "$file" 2>/dev/null || fail "${file} は壊れているか、.sql.gz の形ではありません"
 gzip -dc "$file" | tail -n 1 | grep -q '^-- Dump completed' \
   || fail "${file} は最後まで書けていない控えです"
-# 自分用の DB から取った控えだけを受け付ける（開発用の見本のデータを、本物に混ぜないため。R-40）
-# 先頭の5行だけを読む。head が先に終わると gzip が途中で止められるので、その失敗は気にしない
-header=$(gzip -dc "$file" 2>/dev/null | head -n 5 || true)
+# 戻す先と同じコンテナから取った、自分用の DB の控えだけを受け付ける（R-40）
+#   - 開発用の控えや、試し用（recipe-box-personal-test）の控えを、本物に混ぜないため
+#   - 本物の控えを、開発用や試し用に流さないため
+# 先頭の6行だけを読む。head が先に終わると gzip が途中で止められるので、その失敗は気にしない
+header=$(gzip -dc "$file" 2>/dev/null | head -n 6 || true)
+[ "$(head -n 1 <<< "$header")" = "-- recipe-box-backup project=${PROJECT}" ] \
+  || fail "${file} は ${PROJECT} から取った控えではありません（試し用・開発用の控えや、印のない控えは戻せません）"
 grep -q 'Database: recipe_box_personal$' <<< "$header" \
   || fail "${file} は自分用の DB（recipe_box_personal）の控えではありません"
 
