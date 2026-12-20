@@ -68,8 +68,16 @@
   - 開発用：`bin/rails server`（DB は 3307 番）
   - 自分用：`RAILS_ENV=personal bin/rails server`（DB は 3308 番）
 - 自分用は、消す操作（db:drop など）を Rails が止める
+  - 開発用の Rails からは、自分用の DB が見えない
+  - データの置き場所は external。`down -v` でも消えない
+  - 手で打つ docker・mysql のコマンドは止められない
 - 控え：`bin/personal-backup`／戻す：`bin/personal-restore`
-- 開発用のときだけ、画面の上に「開発用」の印が出る
+  - 戻すのは、同じ所で取った控えだけ。今の表は全部落とす
+- 画面の上の印
+  - 開発用：「開発用」
+  - 確かめられない：「DB を確認できません」
+  - 自分用：印なし
+- 自分用は、自分の PC 以外に 403 を返す。ログにレシピを残さない
 - 手順は backend/README.md の「自分用のデータベース」
 - Claude は自分用に触らない（CLAUDE.md 12章）
 

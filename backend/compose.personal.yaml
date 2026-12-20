@@ -5,7 +5,7 @@
 # 起動：backend の中で docker compose -f compose.personal.yaml up -d
 # 停止：docker compose -f compose.personal.yaml stop
 #   - down は使わない。コンテナを消すと、置き場所が「使われていない」扱いになり、
-#     docker volume prune -a や docker system prune --volumes で消えてしまう
+#     docker volume prune -a で消えてしまう
 # 控え：bin/personal-backup ／ 戻す：bin/personal-restore
 #
 # 開発用（compose.yaml）とは、次の3つをすべて分けている（R-40）

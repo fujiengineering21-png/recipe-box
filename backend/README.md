@@ -83,9 +83,13 @@ API の中身は docs/API設計.md にあります。
    - PERSONAL_DB_ROOT_PASSWORD
    - PERSONAL_DB_PASSWORD
    - 開発用とは違う、長いランダムな文字にする
-2. 自分用の MySQL を動かす
+2. データの置き場所（ボリューム）を作る
+   - `docker volume create recipe-box-personal-db-data`
+   - compose の外で作るので、`down -v` でも消えない
+   - 作らずに up すると「external volume not found」で止まる
+3. 自分用の MySQL を動かす
    - `docker compose -f compose.personal.yaml up -d`
-3. 表を作る
+4. 表を作る
    - `RAILS_ENV=personal bin/rails db:prepare`
 
 ### ふだんの起動
@@ -93,10 +97,34 @@ API の中身は docs/API設計.md にあります。
 1. 開発用の Rails が動いていたら、止める（Ctrl + C）
 2. `docker compose -f compose.personal.yaml up -d`
 3. `RAILS_ENV=personal bin/rails server`
-4. 画面（frontend）は、いつもどおり動かす
-   - 上の帯に「開発用」の印が出ていないことを確かめる
+4. 画面（frontend）は、いつもどおり `npm run dev` などで動かす
+   - 上の帯に、印が何も出ていないことを確かめる
+   - 「開発用」なら、開発用の DB につながっている
+   - 「DB を確認できません」なら、Rails か MySQL が止まっている
 
 開発用に戻すときは、Rails を止めて `bin/rails server` で起動し直します。
+
+自分用の MySQL を止めるときは、`stop` を使います。
+
+- `docker compose -f compose.personal.yaml stop`
+- `down` は使わない（コンテナを消すため。データは残る）
+
+### 自分の PC からだけ
+
+- Rails は、自分の PC（localhost）だけで待ち受ける
+  - config/puma.rb で決めている
+- 起動に `-p` や `-b 0.0.0.0` を付けても、ほかの機械には 403 を返す
+  - personal の入口で、送り元を確かめている
+- Next.js は、npm の命令で起動したときだけ守られる
+  - package.json の dev と start に `-H 127.0.0.1` がある
+  - `npx next dev` などで直に起動すると、この守りがない
+
+### 鍵（master.key）
+
+- personal は、config/master.key がなくても起動する
+- 鍵は、はじめての起動で tmp/local_secret.txt に作る
+  - git には入らない
+  - SECRET_KEY_BASE を入れれば、そちらを使う
 
 ### 表の形が変わったとき
 
@@ -104,6 +132,8 @@ API の中身は docs/API設計.md にあります。
 
 - 先に、控えを取る：`bin/personal-backup`
 - `RAILS_ENV=personal bin/rails db:migrate`
+- 自分用では、db/schema.rb を書き換えない
+  - 表の形の正しい元は、開発用で作った db/schema.rb
 
 ### 控えを取る
 
@@ -116,12 +146,20 @@ API の中身は docs/API設計.md にあります。
     - 本物のレシピは、自分の PC だけに置く（要件定義書 Q14）
   - 場所を変えるとき：RECIPE_BOX_BACKUP_DIR に入れる
 - 1回で1つのファイルができる。前の控えは消さない
+  - 名前：`recipe-box-personal-日付-時刻.sql.gz`
+  - 1行目に、取った先の印を書く（`-- recipe-box-backup project=…`）
+- 知らせの文が1行でも出たら、失敗として止める
+  - MySQL は、読めない所があっても「成功」で終わることがあるため
 - 自動で取る仕組みは、まだない。大きく直す前に取る
+- 戻した控え（gzip -d で作った *.sql）も、git には入らない
 
 ### 控えから戻す
 
 - `bin/personal-restore 控えのファイル`
-- 今の中身は、控えの中身に置き換わる
+- 1行目の印が、戻す先と同じ控えだけを受け付ける
+  - 試し用・開発用で取った控えや、印のない控えは断る
+- 今の表を全部落としてから、控えを流す
+  - 控えのあとに足した表や、migrate の記録も消える
 - 戻す前に、今の中身の控えを自動で取る
 - ターミナルで yes と入力したときだけ動く
 - 戻したあと：`RAILS_ENV=personal bin/rails db:migrate`
@@ -135,11 +173,22 @@ API の中身は docs/API設計.md にあります。
 
 守りを外す DISABLE_DATABASE_ENVIRONMENT_CHECK は使いません。
 
-止まらない操作もあるので、自分で気をつけます。
+開発用の Rails からは、自分用の DB が見えません。
+
+- database.yml の personal は、RAILS_ENV=personal のときだけ読む
+- 開発用で db:drop:all を打っても、自分用には届かない
+
+データの置き場所は compose の外で作るので、次の操作でも消えません。
 
 - `docker compose -f compose.personal.yaml down -v`
-  - -v を付けると、データの置き場所ごと消える
-  - 止めるときは stop を使う
+
+止まらない操作もあるので、自分で気をつけます。
+
+- `docker volume rm recipe-box-personal-db-data`
+- `docker volume prune -a`
+  - 使われていない置き場所を、名前つきでも全部消す
+  - 自分用のコンテナを消したあとだと、自分用の置き場所も消える
+- mysql に直につないで打つ DROP など
 - `RAILS_ENV=personal bin/rails db:rollback`
   - 表や列を消すことがある。先に控えを取る
 
@@ -147,7 +196,9 @@ API の中身は docs/API設計.md にあります。
 
 自分用のログは log/personal.log に残ります。
 
-- 本物のレシピの名前が入ることがある
+- 残すのは info から。SQL の行は残さない
+- 料理名・材料・メモ・URL・検索の言葉は [FILTERED] にする
+- それでも、エラーの文などに名前が入ることはありうる
 - GitHub には上げない（.gitignore で止めている）
 
 ---

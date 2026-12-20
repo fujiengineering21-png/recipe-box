@@ -54,6 +54,8 @@
   - 開発用：recipe_box_development（3307 番の MySQL）
   - 自動テスト用：recipe_box_test（開発用と同じ MySQL）
   - 自分用：recipe_box_personal（3308 番の、別の MySQL）
+    - データの置き場所：recipe-box-personal-db-data（external）
+    - 開発用の Rails の設定には、出てこない（personal のときだけ読む）
 
 ---
 
@@ -454,3 +456,5 @@ erDiagram
 - v0.6（2026-12-20・#40）
   - 1章：手元のデータベースの名前と、どこで動くかを書いた
   - 7章：開発用に見本データを入れる仕組みは作らない、と書いた
+  - 品質チェックのあと
+    - 1章：自分用のデータの置き場所と、設定の読み方を書いた

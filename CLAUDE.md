@@ -166,8 +166,18 @@ GitHub での作業は、次の順で進める。
   - backend/log/personal.log と、控えのファイルを読まない
 - 確かめは、開発用か、試し用の名前で行う
   - 試し用：`docker compose -f compose.personal.yaml -p recipe-box-personal-test`
+  - 試し用の置き場所を、先に作る
+    - `docker volume create recipe-box-personal-test-db-data`
   - 試し用のパスワードは、シェルの変数で渡す。.env は読まない
-  - 終わったら、試し用だけを `down -v` で消す
-  - 本物の recipe-box-personal のボリュームがないことを確かめる
+  - 控えのスクリプトは、2つの変数で試し用に向ける
+    - RECIPE_BOX_PERSONAL_PROJECT=recipe-box-personal-test
+    - RECIPE_BOX_BACKUP_DIR=作業用の一時フォルダ
+  - 画面の印は、にせの status API を一時ポートに立てると試しやすい
+    - Next.js の API_BASE_URL を、そこに向けて起動する
+  - 終わったら、試し用だけを消す
+    - `down` のあと `docker volume rm recipe-box-personal-test-db-data`
+    - external なので、`down -v` では消えない
+  - 本物の recipe-box-personal-db-data がないことを確かめる
+    - 本物の置き場所は、Claude が作らない
 - 自分用を使う作業が要るときは、手順を見せて、ユーザーに頼む
 - 守りを外す DISABLE_DATABASE_ENVIRONMENT_CHECK は使わない
