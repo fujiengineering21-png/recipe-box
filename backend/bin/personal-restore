@@ -56,8 +56,21 @@ read -r answer
 # 5. 今の中身の控えを取る。取れなければ、戻さない
 bin/personal-backup || fail "今の中身の控えを取れなかったので、何もしませんでした"
 
-# 6. 戻す
-gzip -dc "$file" | "${COMPOSE[@]}" exec -T db sh -c \
+# 6. 今の表を全部落とす文を作る
+# 控えは、控えにある表だけを作り直す。控えのあとで足した表は、そのまま残ってしまう
+# 残ると、古い表の記録（schema_migrations）と合わなくなり、db:migrate が止まる
+# そのため、戻す前に今の表を全部落とす（今の中身は、5. の控えに残っている）
+# 文を作れなければ、何もしないで止める
+DROP_SQL="SELECT CONCAT('DROP TABLE IF EXISTS \`', table_name, '\`;') FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
+drops=$("${COMPOSE[@]}" exec -T -e DROP_SQL="$DROP_SQL" db sh -c \
+  'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -N -B -u "$MYSQL_USER" "$MYSQL_DATABASE" -e "$DROP_SQL"') \
+  || fail "今の表の一覧を読めなかったので、何もしませんでした"
+
+# 7. 表を全部落としてから、控えを流す（1つのつながりで続けて行う）
+{
+  printf 'SET FOREIGN_KEY_CHECKS=0;\n%s\nSET FOREIGN_KEY_CHECKS=1;\n' "$drops"
+  gzip -dc "$file"
+} | "${COMPOSE[@]}" exec -T db sh -c \
   'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql --default-character-set=utf8mb4 -u "$MYSQL_USER" "$MYSQL_DATABASE"' \
   || fail "戻す途中で止まりました。上の「控えを取りました」のファイルで、戻し直してください"
 
