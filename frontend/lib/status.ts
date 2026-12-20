@@ -1,6 +1,7 @@
 // 今つないでいる DB の種類を、裏側（Rails）に聞く（docs/API設計.md 12章。機能一覧.md F-61）
 // Next.js のサーバーの側で呼ぶ
 
+import { cache } from "react";
 import { apiBaseUrl, LOAD_TIMEOUT_MS } from "./recipes";
 
 // Rails の環境の名前。development は開発用、personal は自分用（本物のレシピ）
@@ -35,3 +36,7 @@ export async function fetchServerEnvironment(): Promise<ServerEnvironment | null
     return null;
   }
 }
+
+// 1回の画面の表示の中で、答えを使い回す（React cache）
+// 上の帯の印（EnvironmentBadge）と、公開デモの案内（DemoNotice）の両方が使うので、聞くのを1回にまとめる
+export const getServerEnvironment = cache(fetchServerEnvironment);

@@ -30,6 +30,8 @@ id_ed25519*
 *.tfvars
 *.tfstate
 *.tfstate.*
+# plan を保存したファイル。中に作るものの値が入るので、入れない
+*.tfplan
 .terraform/
 .terraform.lock.hcl.bak
 crash.log
