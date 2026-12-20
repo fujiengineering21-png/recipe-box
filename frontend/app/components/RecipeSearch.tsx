@@ -184,14 +184,16 @@ export function RecipeSearch({ filters, categories, labels, choicesFailed, showC
         </button>
       </form>
 
+      {/* 絞り込みの箱の外に出す。スマホでは箱が閉じていて、中に置くと知らせもボタンも見えないため */}
+      {choicesFailed && (
+        <ChoicesError
+          hiddenConditions={shown.category !== "all" || shown.labels.length > 0}
+          showReload={showChoicesReload}
+          onClear={() => change({ category: "all", labels: [] })}
+        />
+      )}
+
       <div id={FILTERS_ID} className={open ? "filters is-open" : "filters"}>
-        {choicesFailed && (
-          <ChoicesError
-            hiddenConditions={shown.category !== "all" || shown.labels.length > 0}
-            showReload={showChoicesReload}
-            onClear={() => change({ category: "all", labels: [] })}
-          />
-        )}
         <div className="filters__row">
           {!choicesFailed && (
             <label className="filters__field">

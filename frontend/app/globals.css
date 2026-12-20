@@ -436,8 +436,9 @@ textarea {
   color: var(--muted);
 }
 
-/* カテゴリーとラベルを読み込めなかったときの知らせ */
+/* カテゴリーとラベルを読み込めなかったときの知らせ。絞り込みの箱の上に出す（スマホでも見えるように） */
 .filters__error {
+  margin-top: 12px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
