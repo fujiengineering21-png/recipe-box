@@ -37,8 +37,14 @@ Rails.application.configure do
   # 自分用の DB を古い控えから戻したあとに migrate すると、古い形で上書きされてしまうため
   config.active_record.dump_schema_after_migration = false
 
-  # 画面の作りを調べるための、ログの細かい情報は出さない
-  # ログ（log/personal.log）に、本物のレシピが余分に残らないようにする
+  # ログ（log/personal.log）に、本物のレシピの中身を残さない
+  # - info より細かいログ（SQL の文と、その中の値）は書かない
+  # - 送られてきたレシピの中身（料理名・分量・手順・メモ・URL・探した言葉）は [FILTERED] にする
+  # - ただし、うまく処理できなかったときのログには、エラーの文として SQL が入ることがある
+  config.log_level = :info
+  config.filter_parameters += %i[name amount body memo url q]
+
+  # 画面の作りを調べるための、ログの細かい情報も出さない
   config.active_record.verbose_query_logs = false
   config.active_record.query_log_tags_enabled = false
   config.action_dispatch.verbose_redirect_logs = false
