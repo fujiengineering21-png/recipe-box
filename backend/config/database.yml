@@ -32,11 +32,16 @@ test:
 #   - backend/compose.personal.yaml で動かす、別の MySQL（3308 番）につなぐ
 #   - パスワードは .env の PERSONAL_DB_PASSWORD から読む（開発用とは別の値）
 #   - 消す・作り直す操作は、Rails が止める（config/application.rb の protected_environments）
+#   - personal で起動したときだけ、この設定を出す
+#     ほかの環境の Rails は、自分用の DB を知らない
+#     そのため、開発用で打った db:drop:all などが、自分用に届かない（R-40）
+<% if Rails.env.personal? %>
 personal:
   <<: *default
   database: recipe_box_personal
   password: <%= ENV["PERSONAL_DB_PASSWORD"] %>
   port: 3308
+<% end %>
 
 # 本番（公開デモ）の接続先は、公開の準備の時に決める
 # 値はすべて環境変数から読む
