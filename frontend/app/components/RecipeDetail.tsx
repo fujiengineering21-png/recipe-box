@@ -7,6 +7,7 @@ import { CookedButton } from "./CookedButton";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { FavoriteButton } from "./FavoriteButton";
 import { ListBackLink } from "./ListBackLink";
+import { LoadError } from "./LoadError";
 
 interface RecipeDetailProps {
   params: Promise<{ id: string }>;
@@ -28,10 +29,7 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
     return (
       <>
         <ListBackLink recipeId={id} />
-        <div className="empty" role="alert">
-          <p>レシピを読み込めませんでした</p>
-          <p className="muted">しばらくしてから、もう一度開いてください</p>
-        </div>
+        <LoadError message="レシピを読み込めませんでした" />
       </>
     );
   }

@@ -9,6 +9,7 @@ import {
   type SearchParamsRecord,
 } from "@/lib/recipeFilters";
 import { fetchRecipes, type RecipeList as RecipeListData } from "@/lib/recipes";
+import { LoadError } from "./LoadError";
 import { RecipeCard } from "./RecipeCard";
 import { ClearFiltersButton, RecipeSearch } from "./RecipeSearch";
 
@@ -47,8 +48,9 @@ export async function RecipeList({ searchParams }: RecipeListProps) {
       categories={choices?.categories ?? []}
       labels={choices?.labels ?? []}
       choicesFailed={choices === null}
+      showChoicesReload={list !== null}
     >
-      {list === null ? <LoadError /> : <Results list={list} filtered={hasFilters(filters)} />}
+      {list === null ? <LoadError message="レシピを読み込めませんでした" /> : <Results list={list} filtered={hasFilters(filters)} />}
     </RecipeSearch>
   );
 }
@@ -58,15 +60,6 @@ function settledValue<T>(result: PromiseSettledResult<T>, message: string): T | 
   if (result.status === "fulfilled") return result.value;
   console.error(message, result.reason);
   return null;
-}
-
-function LoadError() {
-  return (
-    <div className="empty" role="alert">
-      <p>レシピを読み込めませんでした</p>
-      <p className="muted">しばらくしてから、もう一度開いてください</p>
-    </div>
-  );
 }
 
 interface ResultsProps {

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { choicesKey, fetchRecipeChoices, type RecipeChoices } from "@/lib/organize";
+import { LoadError } from "./LoadError";
 import { RecipeForm } from "./RecipeForm";
 
 // S-03 レシピ入力（登録）の中身。選べるカテゴリーとラベルを API から読んで、入力の画面に渡す
@@ -19,10 +20,7 @@ export async function RecipeNew() {
         <Link className="back-link" href="/recipes">
           ← 一覧に戻る
         </Link>
-        <div className="empty" role="alert">
-          <p>入力の画面を読み込めませんでした</p>
-          <p className="muted">しばらくしてから、もう一度開いてください</p>
-        </div>
+        <LoadError message="入力の画面を読み込めませんでした" />
       </>
     );
   }
