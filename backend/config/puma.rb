@@ -34,7 +34,9 @@ threads threads_count, threads_count
 # The "personal" environment holds the real recipes (docs/機能一覧.md F-61).
 # Rails listens on every network there by default (only development uses localhost),
 # so listen on this PC (localhost) only. Other PCs on the same Wi-Fi cannot reach it.
-if ENV["RAILS_ENV"] == "personal"
+# The public demo (production, issue #48) also listens on this machine only.
+# Only Next.js on the same server talks to Rails; nginx forwards to Next.js only.
+if %w[personal production].include?(ENV["RAILS_ENV"])
   port ENV.fetch("PORT", 3001), "localhost"
 else
   port ENV.fetch("PORT", 3001)

@@ -43,10 +43,15 @@ personal:
   port: 3308
 <% end %>
 
-# 本番（公開デモ）の接続先は、公開の準備の時に決める
-# 値はすべて環境変数から読む
+# 本番（公開デモ。AWS の RDS）の接続先（#48）
+#   - 値はすべて環境変数から読む。パスワードはファイルに書かない
+#   - DB_PASSWORD：起動の時にパラメータストアから読む（infra/deploy/start-api.sh）
+#   - DB_HOST：RDS の住所。DB_SSL_CA：RDS の証明書のありか（infra/deploy の env）
+#   - 暗号化してつなぎ、証明書と住所の名前で、相手が本物の RDS かを確かめる
 production:
   <<: *default
   database: recipe_box_production
   host: <%= ENV["DB_HOST"] %>
   port: <%= ENV.fetch("DB_PORT") { 3306 } %>
+  ssl_mode: verify_identity
+  ssl_ca: <%= ENV["DB_SSL_CA"] %>

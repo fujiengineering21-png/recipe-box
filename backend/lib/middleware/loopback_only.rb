@@ -2,7 +2,8 @@ require "ipaddr"
 require "json"
 
 # 自分の PC から来たものだけを受け付ける入口（機能一覧.md F-61・R-40）
-# 自分用（personal）の環境だけで使う。config/environments/personal.rb で入れる
+# 自分用（personal）の環境で使う。config/environments/personal.rb で入れる
+# 公開デモ（production）でも使う。Rails に話しかけるのは、同じサーバーの Next.js だけのため（#48）
 #
 # 待ち受け先は config/puma.rb で localhost にしているが、
 # bin/rails server に -p・-b を付けたり、PORT を入れたりすると、全部の相手から待ち受けてしまう
