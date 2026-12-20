@@ -32,6 +32,11 @@ Rails.application.configure do
     key_file.binread
   end
 
+  # db:migrate のあとに、db/schema.rb を書き換えない
+  # schema.rb は、開発用の DB の形を書く場所（GitHub に上げる）
+  # 自分用の DB を古い控えから戻したあとに migrate すると、古い形で上書きされてしまうため
+  config.active_record.dump_schema_after_migration = false
+
   # 画面の作りを調べるための、ログの細かい情報は出さない
   # ログ（log/personal.log）に、本物のレシピが余分に残らないようにする
   config.active_record.verbose_query_logs = false
