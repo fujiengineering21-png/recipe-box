@@ -30,7 +30,15 @@ threads threads_count, threads_count
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3001.
 # 3000 is left for the Next.js frontend (see CLAUDE.md, section 10).
-port ENV.fetch("PORT", 3001)
+#
+# The "personal" environment holds the real recipes (docs/機能一覧.md F-61).
+# Rails listens on every network there by default (only development uses localhost),
+# so listen on this PC (localhost) only. Other PCs on the same Wi-Fi cannot reach it.
+if ENV["RAILS_ENV"] == "personal"
+  port ENV.fetch("PORT", 3001), "localhost"
+else
+  port ENV.fetch("PORT", 3001)
+end
 
 # Allow puma to be restarted by `bin/rails restart` command.
 plugin :tmp_restart

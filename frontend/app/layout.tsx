@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { EnvironmentBadge } from "./components/EnvironmentBadge";
 import { GuardedLink, LeaveGuardProvider } from "./components/LeaveGuard";
 import { SiteNav, SiteNavLinks } from "./components/SiteNav";
 import { ToastProvider } from "./components/Toast";
@@ -36,6 +37,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   <span className="logo__box-word">Box</span>
                 </span>
               </GuardedLink>
+              {/* 開発用の DB につないでいるときだけ「開発用」の印を出す（F-61）。聞いている間は何も出さない */}
+              <Suspense fallback={null}>
+                <EnvironmentBadge />
+              </Suspense>
               {/* 住所を読むまでは、どれも目立たせない帯を出しておく */}
               <Suspense fallback={<SiteNavLinks pathname={null} />}>
                 <SiteNav />

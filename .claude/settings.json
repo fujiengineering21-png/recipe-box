@@ -85,6 +85,7 @@
       "Bash(npm outdated *)"
     ],
     "ask": [
+
       "Bash(git push *)",
       "Bash(rtk git push *)",
       "Bash(gh pr create *)",
@@ -102,9 +103,20 @@
       "Bash(aws backup delete-*)",
       "Bash(rtk aws rds delete-db-*)",
       "Bash(rtk aws ec2 delete-snapshot*)",
-      "Bash(rtk aws backup delete-*)"
+      "Bash(rtk aws backup delete-*)",
+      "Bash(*RAILS_ENV=personal*)",
+"Bash(*compose.personal.yaml*)",
+"Bash(*personal-backup*)",
+"Bash(*personal-restore*)",
+"Bash(*recipe_box_personal*)",
+"Bash(*db:drop*)",
+"Bash(*db:purge*)",
+"Bash(docker volume rm*)",
+"Bash(docker volume prune*)",
+"Bash(docker system prune*)"
     ],
     "deny": [
+
       "Bash(git push origin main*)",
       "Bash(git push * origin main*)",
       "Bash(git push origin HEAD:main*)",
@@ -214,7 +226,11 @@
       "Read(./**/config/master.key)",
       "Read(./**/config/credentials/*.key)",
       "Read(./**/*.pem)",
-      "Read(./**/*.tfvars)"
+      "Read(./**/*.tfvars)",
+      "Read(./backend/log/personal.log)",
+"Bash(*personal.log*)",
+"Read(~/dev-backups/**)",
+"Bash(*dev-backups*)"
     ]
   }
 }

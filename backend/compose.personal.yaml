@@ -1,0 +1,56 @@
+# レシピボックスの自分用のデータベース（MySQL 9.7.4。機能一覧.md F-61）
+# 本物のレシピを入れる。作り直さない・消さない
+#
+# はじめて：docker volume create recipe-box-personal-db-data（データの置き場所を作る。1回だけ）
+# 起動：backend の中で docker compose -f compose.personal.yaml up -d
+# 停止：docker compose -f compose.personal.yaml stop
+#   - down は使わない。コンテナを消すと、置き場所が「使われていない」扱いになり、
+#     docker volume prune -a で消えてしまう
+# 控え：bin/personal-backup ／ 戻す：bin/personal-restore
+#
+# 開発用（compose.yaml）とは、次の3つをすべて分けている（R-40）
+#   - プロジェクトの名前：recipe-box-personal
+#     開発用の docker compose down -v が、こちらに届かない
+#   - データの置き場所（ボリューム）：recipe-box-personal-db-data
+#   - ポート：3308（開発用は 3307。CLAUDE.md 10章）
+#
+# パスワードは .env の PERSONAL_DB_ROOT_PASSWORD と PERSONAL_DB_PASSWORD から読む
+# 開発用とは違う値にする（見本は .env.example）
+name: recipe-box-personal
+
+services:
+  db:
+    image: mysql:9.7.4
+    command:
+      # 文字の決まりは、開発用と同じ（docs/技術スタック.md 4章）
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${PERSONAL_DB_ROOT_PASSWORD:?.env に PERSONAL_DB_ROOT_PASSWORD がありません。.env.example を見てください}
+      # アプリ専用の利用者。この利用者は、自分用の DB だけを使える
+      MYSQL_USER: recipe_box
+      MYSQL_PASSWORD: ${PERSONAL_DB_PASSWORD:?.env に PERSONAL_DB_PASSWORD がありません。.env.example を見てください}
+      MYSQL_DATABASE: recipe_box_personal
+    ports:
+      # 自分の PC（127.0.0.1）からだけ接続できるようにする。番号は CLAUDE.md 10章
+      - "127.0.0.1:3308:3306"
+    volumes:
+      # 本物のデータはここに残る。コンテナを作り直しても消えない
+      # テスト用の DB は作らない（開発用の docker-init は読ませない）
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db-data:
+    # compose が作ったり消したりしない置き場所にする（external）
+    # docker compose down -v を打っても、この置き場所は消えない
+    # 名前はプロジェクトの名前から作る
+    #   本物：recipe-box-personal-db-data
+    #   試し用（-p recipe-box-personal-test）：recipe-box-personal-test-db-data
+    # 置き場所がないときは、up が止まる（docker volume create で先に作る）
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}-db-data
