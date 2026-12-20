@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { DemoNotice } from "./components/DemoNotice";
 import { EnvironmentBadge } from "./components/EnvironmentBadge";
 import { GuardedLink, LeaveGuardProvider } from "./components/LeaveGuard";
 import { SiteNav, SiteNavLinks } from "./components/SiteNav";
@@ -47,6 +48,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Suspense>
             </div>
           </header>
+          {/* 公開デモのときだけ、上の帯のすぐ下に案内を出す（F-62）。聞いている間は何も出さない */}
+          <Suspense fallback={null}>
+            <DemoNotice />
+          </Suspense>
           {/* 知らせの帯（S-09）。画面を移っても消えないよう、外枠に置く */}
           <ToastProvider>{children}</ToastProvider>
         </LeaveGuardProvider>

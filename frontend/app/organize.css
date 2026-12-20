@@ -69,6 +69,22 @@
   background: #fde8e4;
 }
 
+/* 公開デモの案内の帯（F-62）。上の帯のすぐ下に、公開デモのときだけ出る
+   「開発用」の印と同じ黄色の地にして、注意の知らせだと分かるようにする */
+.demo-notice {
+  background: #fff3c4;
+  border-bottom: 2px dashed var(--text);
+}
+
+.demo-notice__inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 8px 16px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 /* ---- S-05 整理 ---- */
 .organize-grid {
   display: grid;
