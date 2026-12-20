@@ -22,8 +22,8 @@ Rails.application.configure do
 
   # 公開デモ（AWS）は、今は http で開く（#48）
   # サーバーの起動の設定（infra/deploy/recipe-box-api.service）で RAILS_FORCE_SSL=false にする
-  # 何も書かないときは、https を求める（Rails の標準のまま）
-  force_ssl = ENV.fetch("RAILS_FORCE_SSL", "true") == "true"
+  # "false" と書いたときだけ外す。何も書かない・書き間違いのときは、https を求める（Rails の標準のまま）
+  force_ssl = ENV["RAILS_FORCE_SSL"] != "false"
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   config.assume_ssl = force_ssl

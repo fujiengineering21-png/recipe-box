@@ -63,11 +63,13 @@ switch_to() {
 }
 
 healthy() {
-  # 裏側（/up）と表側（/）が、続けて返事をするかを見る
+  # 裏側がデータベースまで読めるか（カテゴリーの一覧）と、表側が返事をするかを見る
+  # /up は Rails が起動したことしか見ないので、データベースに触る API で確かめる
+  # 初回は起動が遅い（キャッシュなし・swap）ので、3分まで待つ
   local i
-  for i in $(seq 1 30); do
-    if curl -fsS -o /dev/null -m 5 http://127.0.0.1:3001/up &&
-       curl -fsS -o /dev/null -m 10 http://127.0.0.1:3000/; then
+  for i in $(seq 1 60); do
+    if curl -fsS -o /dev/null -m 5 http://127.0.0.1:3001/api/v1/categories &&
+       curl -fsS -o /dev/null -m 10 http://127.0.0.1:3000/recipes; then
       return 0
     fi
     sleep 3
@@ -76,7 +78,8 @@ healthy() {
 }
 
 echo "== 切り替えて起動する"
-switch_to "$release_dir"
+# 起動の失敗でここで止まらず、下の「前の版に戻す」まで進むようにする
+switch_to "$release_dir" || true
 if healthy; then
   echo "== 起動した：${version}"
   exit 0
@@ -86,6 +89,12 @@ echo "!! 新しい版が返事をしない。ログ："
 journalctl -u recipe-box-api.service -u recipe-box-web.service -n 40 --no-pager || true
 if [ -n "$previous" ]; then
   echo "!! 前の版に戻す：${previous}"
-  switch_to "$previous"
+  echo "!! データベースの形（migrate）は戻らない。migrate は、列や表を足すだけにする"
+  switch_to "$previous" || true
+  if healthy; then
+    echo "!! 前の版で動いている"
+  else
+    echo "!! 前の版も返事をしない。journalctl でログを見てください"
+  fi
 fi
 exit 1

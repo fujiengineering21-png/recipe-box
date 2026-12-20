@@ -26,7 +26,11 @@ if [ -n "$mode" ] && [ "$mode" != "--create-db-user" ]; then
 fi
 
 node_version="26.15.0"
+# 初回は gem の組み立てとユーザー作りがあるので、長めに残りを求める
 min_minutes_left=30
+if [ "$mode" = "--create-db-user" ]; then
+  min_minutes_left=60
+fi
 region=$(tr -d '[:space:]' < infra/aws-region)
 instance_id=$(terraform -chdir=infra/terraform output -raw instance_id)
 db_host=$(terraform -chdir=infra/terraform output -raw db_endpoint | cut -d: -f1)
@@ -56,14 +60,17 @@ if [ "$(node --version)" != "v${node_version}" ]; then
 fi
 
 # 180分の自動停止の、残りの時間を見る。足りなければ始めない
-usec=$(remote 'sed -n "s/^USEC=//p" /run/systemd/shutdown/scheduled 2>/dev/null' || true)
-if [ -n "$usec" ]; then
-  left=$(( (usec / 1000000 - $(date +%s)) / 60 ))
-  echo "== 自動停止まで、あと約 ${left} 分"
-  if [ "$left" -lt "$min_minutes_left" ]; then
-    echo "残りが ${min_minutes_left} 分を切っています。EC2 を起動し直してから流してください" >&2
-    exit 1
-  fi
+# 予約が読めないときも、分からないまま始めずに止まる
+usec=$(remote 'sed -n "s/^USEC=//p" /run/systemd/shutdown/scheduled')
+if [ -z "$usec" ]; then
+  echo "自動停止の予約が読めません。EC2 を起動し直してから流してください" >&2
+  exit 1
+fi
+left=$(( (usec / 1000000 - $(date +%s)) / 60 ))
+echo "== 自動停止まで、あと約 ${left} 分"
+if [ "$left" -lt "$min_minutes_left" ]; then
+  echo "残りが ${min_minutes_left} 分を切っています。EC2 を起動し直してから流してください" >&2
+  exit 1
 fi
 
 if ! remote 'test -x /opt/ruby/4.0.10/bin/ruby && test -x /opt/node/26.15.0/bin/node'; then

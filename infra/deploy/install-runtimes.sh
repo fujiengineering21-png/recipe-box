@@ -1,8 +1,10 @@
 #!/bin/bash
 # EC2 の中で、Ruby と Node.js を入れる（最初の1回だけ。何度流しても同じ結果）
 #
-# 使い方（手元から。deploy.sh と同じ SSH の指定で送って動かす）：
-#   ssh ... ec2-user@<EC2のIP> 'sudo bash -s' < infra/deploy/install-runtimes.sh
+# 使い方（手元から。deploy.sh と同じ SSH の指定で、置いてから裏で動かす）：
+#   ssh ... ec2-user@<EC2のIP> 'sudo install -m 700 /dev/stdin /root/install-runtimes.sh' < infra/deploy/install-runtimes.sh
+#   ssh ... ec2-user@<EC2のIP> 'sudo setsid nohup bash /root/install-runtimes.sh > /var/tmp/install-runtimes.log 2>&1 < /dev/null &'
+#   （SSH が切れても続く。進み具合は /var/tmp/install-runtimes.log）
 #
 # 版は docs/技術スタック.md のとおりに固定する（Ruby 4.0.10・Node.js 26.15.0）
 # t3.micro はメモリが 1GB なので、Ruby は1つずつ組み立てる（-j1）。説明書（doc）は作らない
@@ -17,8 +19,16 @@ NODE_VERSION="26.15.0"
 ruby_prefix="/opt/ruby/${RUBY_VERSION}"
 node_prefix="/opt/node/${NODE_VERSION}"
 
+# 180分の自動停止が、組み立ての途中に来ないようにする
+usec=$(sed -n "s/^USEC=//p" /run/systemd/shutdown/scheduled 2>/dev/null || true)
+if [ -z "$usec" ] || [ $(( (usec / 1000000 - $(date +%s)) / 60 )) -lt 60 ]; then
+  echo "自動停止まで60分ない（または予約が読めない）。EC2 を起動し直してから流してください" >&2
+  exit 1
+fi
+
 install_node() {
-  if [ -x "${node_prefix}/bin/node" ]; then
+  # ファイルがあるだけでなく、動くかで見る（途中で止まったときの残りを、入っているとみなさない）
+  if "${node_prefix}/bin/node" --version >/dev/null 2>&1 && "${node_prefix}/bin/npm" --version >/dev/null 2>&1; then
     echo "Node.js ${NODE_VERSION} は入っている"
     return
   fi
@@ -29,6 +39,7 @@ install_node() {
   curl -fsSL -o "${work}/SHASUMS256.txt" "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt"
   # 公式の指紋の一覧と比べる。違えば止まる
   (cd "${work}" && grep " ${name}\$" SHASUMS256.txt | sha256sum -c -)
+  rm -rf "${node_prefix}" # 途中で止まったときの残り
   mkdir -p "${node_prefix}"
   tar -xJf "${work}/${name}" -C "${node_prefix}" --strip-components=1
   rm -rf "${work}"
@@ -36,7 +47,7 @@ install_node() {
 }
 
 install_ruby() {
-  if [ -x "${ruby_prefix}/bin/ruby" ]; then
+  if "${ruby_prefix}/bin/ruby" -e 'require "openssl"; require "psych"; require "bundler"' >/dev/null 2>&1; then
     echo "Ruby ${RUBY_VERSION} は入っている"
     return
   fi

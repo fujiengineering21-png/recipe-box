@@ -4,6 +4,9 @@
 Description=Recipe Box API (Rails)
 After=network-online.target
 Wants=network-online.target
+# 起動に続けて失敗したら、5回で諦める（5秒ごとにパラメータストアを呼び続けない）
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 User=recipe-box
@@ -26,6 +29,8 @@ Environment=PATH=/opt/ruby/4.0.10/bin:/usr/local/bin:/usr/bin
 ExecStart=/opt/recipe-box/current/infra/deploy/with-secrets.sh bundle exec puma -C config/puma.rb
 Restart=on-failure
 RestartSec=5
+# メモリが足りなくなったときは、sshd などより先に、このサービスを止めてもらう
+OOMScoreAdjust=500
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full

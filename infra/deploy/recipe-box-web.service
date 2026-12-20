@@ -4,6 +4,9 @@
 Description=Recipe Box Web (Next.js)
 After=network-online.target recipe-box-api.service
 Wants=network-online.target
+# 起動に続けて失敗したら、5回で諦める（5秒ごとにパラメータストアを呼び続けない）
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 User=recipe-box
@@ -19,6 +22,8 @@ Environment=PATH=/opt/node/26.15.0/bin:/usr/bin
 ExecStart=/opt/node/26.15.0/bin/node node_modules/next/dist/bin/next start -p 3000 -H 127.0.0.1
 Restart=on-failure
 RestartSec=5
+# メモリが足りなくなったときは、sshd などより先に、このサービスを止めてもらう
+OOMScoreAdjust=500
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=full
