@@ -6,12 +6,18 @@
 # 開発用と違うのは、下に書いた所だけ
 require "ipaddr"
 require_relative "development"
+require_relative "../../lib/middleware/loopback_only"
 
 Rails.application.configure do
   # 受け付ける住所の名前を、自分の PC の名前だけにする
   # 開発用は Rails が自動で決めるが、この環境では決めないため、ここで書く
   # 書かないと、どの名前でも受け付けてしまう
   config.hosts = [ "localhost", IPAddr.new("127.0.0.1"), IPAddr.new("::1") ]
+
+  # 自分の PC 以外から来たものは、403 で断る（lib/middleware/loopback_only.rb）
+  # -p・PORT を付けて起動し、全部の相手から待ち受けてしまったときの守り
+  # いちばん先に置き、ほかのどの処理よりも前に断る
+  config.middleware.insert_before 0, LoopbackOnly
 
   # 画面の作りを調べるための、ログの細かい情報は出さない
   # ログ（log/personal.log）に、本物のレシピが余分に残らないようにする
