@@ -4,6 +4,7 @@
 import {
   apiBaseUrl,
   readValidationErrors,
+  LOAD_TIMEOUT_MS,
   SAVE_TIMEOUT_MS,
   type Category,
   type Label,
@@ -87,8 +88,12 @@ function parseLabel(value: unknown): LabelItem | null {
   return { ...category, color: value.color };
 }
 
+// 一覧を取る。つながらない・時間切れ・形が違うなど、失敗はエラーにする
 async function fetchList<T>(kind: Kind, parse: (value: unknown) => T | null): Promise<OrganizeList<T>> {
-  const response = await fetch(`${apiBaseUrl()}/api/v1/${kind}`, { cache: "no-store" });
+  const response = await fetch(`${apiBaseUrl()}/api/v1/${kind}`, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(LOAD_TIMEOUT_MS),
+  });
   if (!response.ok) {
     throw new Error(`${KIND_NAMES[kind]}の一覧を取れませんでした（HTTP ${response.status}）`);
   }
