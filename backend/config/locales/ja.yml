@@ -32,6 +32,7 @@ ja:
         favorite: ★
         url: URL
         memo: メモ
+        impression: 感想
         last_cooked_on: 最後に作った日
         cooked_count: 作った回数
         edited_at: 内容を変えた日時

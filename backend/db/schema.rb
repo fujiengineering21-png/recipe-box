@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_17_144441) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_21_120000) do
   create_table "categories", charset: "utf8mb4", collation: "utf8mb4_general_ci", force: :cascade do |t|
     t.string "name", limit: 20, null: false
     t.datetime "created_at", null: false
@@ -53,6 +53,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_17_144441) do
     t.boolean "favorite", default: false, null: false
     t.string "url", limit: 2000
     t.string "memo", limit: 2000
+    t.string "impression", limit: 2000
     t.date "last_cooked_on"
     t.integer "cooked_count", limit: 2, default: 0, null: false
     t.datetime "edited_at", null: false

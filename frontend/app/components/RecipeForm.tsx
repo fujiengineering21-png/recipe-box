@@ -214,6 +214,7 @@ export function RecipeForm(props: RecipeFormProps) {
     servings: `${idPrefix}-servings`,
     url: `${idPrefix}-url`,
     memo: `${idPrefix}-memo`,
+    impression: `${idPrefix}-impression`,
   };
 
   return (
@@ -345,6 +346,21 @@ export function RecipeForm(props: RecipeFormProps) {
             onChange={(event) => update({ memo: event.target.value })}
           />
           <FieldError id={`${ids.memo}-error`} messages={errors.fields.memo} />
+        </div>
+
+        {/* 感想（#52）。メモの下に置く。詳細の画面（S-02）からも書ける */}
+        <div className="field">
+          <label htmlFor={ids.impression}>感想</label>
+          <textarea
+            id={ids.impression}
+            value={values.impression}
+            rows={3}
+            maxLength={RECIPE_LIMITS.impression}
+            aria-invalid={Boolean(errors.fields.impression)}
+            aria-describedby={errors.fields.impression ? `${ids.impression}-error` : undefined}
+            onChange={(event) => update({ impression: event.target.value })}
+          />
+          <FieldError id={`${ids.impression}-error`} messages={errors.fields.impression} />
         </div>
 
         {/* 作った記録は、編集のときだけ（R-33） */}

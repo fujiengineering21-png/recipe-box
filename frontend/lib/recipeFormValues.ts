@@ -13,6 +13,7 @@ export interface FormValues {
   labelIds: number[]; // 選んだラベルの番号。押した順
   url: string;
   memo: string;
+  impression: string; // 感想（#52）
   ingredients: IngredientRow[];
   steps: StepRow[];
   lastCookedOn: string; // 2026-12-18 の形。空は「まだ作っていない」
@@ -28,6 +29,11 @@ function clean(value: string): string {
   return value.replace(EDGE_SPACES, "");
 }
 
+// 前後の空白を取った文字。詳細の画面のメモと感想（RecipeNotes）でも、同じ範囲で比べるために使う
+export function stripEdgeSpaces(value: string): string {
+  return clean(value);
+}
+
 export function hasText(value: string): boolean {
   return clean(value) !== "";
 }
@@ -41,6 +47,7 @@ export function emptyValues(): FormValues {
     labelIds: [],
     url: "",
     memo: "",
+    impression: "",
     ingredients: [{ key: 0, name: "", amount: "" }],
     steps: [{ key: 1, body: "" }],
     lastCookedOn: "",
@@ -68,6 +75,7 @@ export function valuesFromRecipe(recipe: RecipeDetail): FormValues {
     labelIds: recipe.labels.map((label) => label.id),
     url: recipe.url ?? "",
     memo: recipe.memo ?? "",
+    impression: recipe.impression ?? "",
     ingredients: ingredientRows,
     steps: steps.length > 0 ? steps : [{ key: stepStart, body: "" }],
     lastCookedOn: recipe.lastCookedOn ?? "",
@@ -102,6 +110,7 @@ export function snapshot(values: FormValues): string {
     [...values.labelIds].sort((a, b) => a - b),
     clean(values.url),
     clean(values.memo),
+    clean(values.impression),
     rows.ingredients.map((row) => [clean(row.name), clean(row.amount)]),
     rows.steps.map((row) => clean(row.body)),
     values.lastCookedOn,
@@ -161,6 +170,7 @@ export function toRecipeInput(values: FormValues): RecipeInput {
     labelIds: values.labelIds,
     url: values.url,
     memo: values.memo,
+    impression: values.impression,
     ingredients: rows.ingredients.map((row) => ({ name: row.name, amount: row.amount })),
     steps: rows.steps.map((row) => ({ body: row.body })),
   };

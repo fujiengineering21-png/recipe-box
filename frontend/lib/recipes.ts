@@ -51,6 +51,7 @@ export interface RecipeDetail extends RecipeSummary {
   servings: number | null;
   url: string | null;
   memo: string | null;
+  impression: string | null; // 感想（#52）。null は「書いていない」
   cookedCount: number;
   editedAt: string;
   ingredients: Ingredient[]; // position の小さい順
@@ -71,6 +72,7 @@ interface RecipeDetailJson extends RecipeSummaryJson {
   servings: number | null;
   url: string | null;
   memo: string | null;
+  impression: string | null;
   cooked_count: number;
   edited_at: string;
   ingredients: Ingredient[];
@@ -139,6 +141,8 @@ function toRecipeDetail(json: RecipeDetailJson): RecipeDetail {
     servings: json.servings,
     url: json.url,
     memo: json.memo,
+    // 感想の列を足す前の Rails から届いたときも、空として扱う
+    impression: json.impression ?? null,
     cookedCount: json.cooked_count,
     editedAt: json.edited_at,
     ingredients: json.ingredients,

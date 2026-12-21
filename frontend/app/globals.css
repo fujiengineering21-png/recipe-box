@@ -660,11 +660,28 @@ textarea {
   opacity: 0.6;
 }
 
-/* メモの改行は、そのまま出す */
-.memo {
+/* メモと感想の入力欄（#52）。欄の下に「保存」と、まだ保存していない印 */
+.notes textarea {
+  resize: vertical;
+}
+
+.notes__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* 直していないときの「保存」。押せない形にする（送っている間は、砂時計の形のまま） */
+.notes__actions .button--primary[data-idle] {
+  cursor: not-allowed;
+}
+
+.notes__hint {
   margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 /* ---- S-03 入力 ---- */
