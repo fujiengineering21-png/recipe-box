@@ -13,6 +13,7 @@ export const RECIPE_LIMITS = Object.freeze({
   step: 500,
   url: 2000,
   memo: 2000,
+  impression: 2000, // 感想（#52）。メモと同じ長さまで
   cookedCountMax: 999,
   // 選べるラベルの数（ラベルは30個までしか作れない。R-04）
   labelChoices: 30,
@@ -37,6 +38,7 @@ export interface RecipeInput {
   servings: number | null;
   url: string;
   memo: string;
+  impression: string;
   categoryId: number | null; // null は「未分類」（R-10）
   labelIds: number[];
   ingredients: IngredientInput[];
@@ -112,7 +114,7 @@ function parseRows<T>(value: unknown, max: number, parseRow: (row: unknown) => T
 // 合わなければ null。画面を通していれば起きないので、細かい理由は返さない
 export function parseRecipeInput(value: unknown): RecipeInput | null {
   if (!isRecord(value)) return null;
-  const { name, servings, url, memo, categoryId } = value;
+  const { name, servings, url, memo, impression, categoryId } = value;
   if (!isTextWithin(name, RECIPE_LIMITS.name)) return null;
   if (categoryId !== null && !isItemId(categoryId)) return null;
   const labelIds = parseLabelIds(value.labelIds);
@@ -120,12 +122,13 @@ export function parseRecipeInput(value: unknown): RecipeInput | null {
   if (!isServings(servings)) return null;
   if (!isTextWithin(url, RECIPE_LIMITS.url)) return null;
   if (!isTextWithin(memo, RECIPE_LIMITS.memo)) return null;
+  if (!isTextWithin(impression, RECIPE_LIMITS.impression)) return null;
 
   const ingredients = parseRows(value.ingredients, RECIPE_LIMITS.ingredientRows, parseIngredient);
   const steps = parseRows(value.steps, RECIPE_LIMITS.stepRows, parseStep);
   if (ingredients === null || steps === null) return null;
 
-  return { name, servings, url, memo, categoryId, labelIds, ingredients, steps };
+  return { name, servings, url, memo, impression, categoryId, labelIds, ingredients, steps };
 }
 
 function isCookedCount(value: unknown): value is number {

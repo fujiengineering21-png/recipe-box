@@ -25,6 +25,7 @@ module RecipeSerializer
       servings: recipe.servings,
       url: recipe.url,
       memo: recipe.memo,
+      impression: recipe.impression,
       cooked_count: recipe.cooked_count,
       # 日本時間で返す（R-41）
       edited_at: recipe.edited_at.in_time_zone.iso8601(3),

@@ -2,7 +2,7 @@
 
 ## この文書について
 
-- 版：v0.6
+- 版：v0.7
 - 作成日：2026-12-17
 - 更新日：2026-12-20
 - 状態：下書き（確認待ち）
@@ -114,6 +114,10 @@
   - http:// か https:// で始まるもの（R-05）
 - memo：メモ（varchar(2000)）
   - 空でもよい
+- impression：感想（varchar(2000)）（#52）
+  - 空でもよい
+  - 長さはメモと同じ
+  - 詳細の画面でも書ける（API設計.md 13章）
 - last_cooked_on：最後に作った日（date）
   - 空なら「まだ作っていない」
   - 日本時間の日付（R-41）
@@ -294,6 +298,7 @@ erDiagram
         boolean favorite "★"
         varchar(2000) url "URL（空でもよい）"
         varchar(2000) memo "メモ（空でもよい）"
+        varchar(2000) impression "感想（空でもよい）"
         date last_cooked_on "最後に作った日（空でもよい）"
         smallint cooked_count "作った回数"
         datetime edited_at "内容を変えた日時（並び順）"
@@ -458,3 +463,6 @@ erDiagram
   - 7章：開発用に見本データを入れる仕組みは作らない、と書いた
   - 品質チェックのあと
     - 1章：自分用のデータの置き場所と、設定の読み方を書いた
+- v0.7（2026-12-21・#52）
+  - 3.1・ER図：recipes に感想（impression）の列を足した
+  - 足すだけの migrate にした（前の版に戻しても動くように）

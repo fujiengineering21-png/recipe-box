@@ -39,10 +39,10 @@ Rails.application.configure do
 
   # ログ（log/personal.log）に、本物のレシピの中身を残さない
   # - info より細かいログ（SQL の文と、その中の値）は書かない
-  # - 送られてきたレシピの中身（料理名・分量・手順・メモ・URL・探した言葉）は [FILTERED] にする
+  # - 送られてきたレシピの中身（料理名・分量・手順・メモ・感想・URL・探した言葉）は [FILTERED] にする
   # - ただし、うまく処理できなかったときのログには、エラーの文として SQL が入ることがある
   config.log_level = :info
-  config.filter_parameters += %i[name amount body memo url q]
+  config.filter_parameters += %i[name amount body memo impression url q]
 
   # 画面の作りを調べるための、ログの細かい情報も出さない
   config.active_record.verbose_query_logs = false

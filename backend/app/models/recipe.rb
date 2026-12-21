@@ -23,7 +23,7 @@ class Recipe < ApplicationRecord
   has_many :recipe_labels
   has_many :labels, through: :recipe_labels
 
-  strips_blank :name, :url, :memo
+  strips_blank :name, :url, :memo, :impression
 
   before_validation :clear_last_cooked_on_if_never_cooked
   before_validation :set_edited_at, on: :create
@@ -38,6 +38,8 @@ class Recipe < ApplicationRecord
   validates :url, length: { maximum: 2000 }, format: { with: URL_FORMAT, message: :invalid_url },
                   allow_nil: true
   validates :memo, length: { maximum: 2000 }
+  # 感想（#52）。メモと同じ長さまで
+  validates :impression, length: { maximum: 2000 }
   validates :cooked_count, numericality: { only_integer: true, greater_than_or_equal_to: 0, less_than_or_equal_to: MAX_COOKED_COUNT }
   validate :last_cooked_on_is_date
   validate :last_cooked_on_not_in_future

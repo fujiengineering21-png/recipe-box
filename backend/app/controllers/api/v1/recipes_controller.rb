@@ -4,7 +4,7 @@ module Api
     class RecipesController < ApplicationController
       # 登録と編集の両方で受け取る項目
       # category_id は null で「未分類」（R-10）
-      FIELDS = [ :name, :servings, :url, :memo, :category_id ].freeze
+      FIELDS = [ :name, :servings, :url, :memo, :impression, :category_id ].freeze
       # 材料と手順の行。行の番号（id）は受け取らない
       # ほかのレシピの行の番号を送られても、さわれないようにするため
       # ラベルは、番号の並び（label_ids）で受け取る（F-11）

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { formatDate } from "@/lib/format";
@@ -7,8 +6,10 @@ import { isHttpUrl, type RecipeDetail as RecipeDetailData } from "@/lib/recipes"
 import { CookedButton } from "./CookedButton";
 import { DeleteRecipeButton } from "./DeleteRecipeButton";
 import { FavoriteButton } from "./FavoriteButton";
+import { GuardedLink } from "./LeaveGuard";
 import { ListBackLink } from "./ListBackLink";
 import { LoadError } from "./LoadError";
+import { RecipeNotes } from "./RecipeNotes";
 
 interface RecipeDetailProps {
   params: Promise<{ id: string }>;
@@ -67,9 +68,10 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
         {/* 「作った」（F-30・F-31）、入力の画面（S-03・編集）へ（F-04）、削除の確認（S-04・F-05） */}
         <div className="detail__actions">
           <CookedButton id={recipe.id} />
-          <Link className="button" href={`/recipes/${recipe.id}/edit`}>
+          {/* メモや感想を直している途中なら、移る前に確認を出す（R-06） */}
+          <GuardedLink className="button" href={`/recipes/${recipe.id}/edit`}>
             編集
-          </Link>
+          </GuardedLink>
           <DeleteRecipeButton id={recipe.id} name={recipe.name} />
         </div>
         <SourceUrl url={recipe.url} />
@@ -85,13 +87,9 @@ export async function RecipeDetail({ params }: RecipeDetailProps) {
           </section>
         </div>
 
-        {recipe.memo && (
-          <section className="detail__section">
-            <h2 className="section-title">メモ</h2>
-            {/* 改行は CSS（white-space: pre-wrap）でそのまま出す */}
-            <p className="memo">{recipe.memo}</p>
-          </section>
-        )}
+        {/* メモと感想。この画面でも書いて保存できる（#52）
+            key：別のレシピに移ったときは、入力を持ち越さず作り直す */}
+        <RecipeNotes key={recipe.id} id={recipe.id} memo={recipe.memo} impression={recipe.impression} />
       </article>
     </>
   );
