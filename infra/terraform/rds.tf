@@ -92,9 +92,12 @@ resource "aws_db_parameter_group" "main" {
   }
 
   # 暗号化なしの接続を断る。RDS の初期値も 1 だが、守りなので明示する
+  # AWS は、この設定の反映のしかたを pending-reboot と記録する（#50）
+  # 書かないと、plan のたびに「変更」と出るので、AWS に合わせる（値は同じ 1）
   parameter {
-    name  = "require_secure_transport"
-    value = "1"
+    name         = "require_secure_transport"
+    value        = "1"
+    apply_method = "pending-reboot"
   }
 }
 

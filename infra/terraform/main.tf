@@ -46,6 +46,19 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   ip_protocol       = "tcp"
 }
 
+# 443番も、自分の IP からだけ入れる（#50）
+# サーバーは 443番で待ち受けていないので、すぐ「つながらない」が返る
+# Chrome は http の住所でもまず https で開こうとし、返事がないと時間切れで失敗する
+# すぐに断られると、Chrome は http に切り替えて開き直す
+resource "aws_vpc_security_group_ingress_rule" "https_refuse" {
+  security_group_id = aws_security_group.app.id
+  description       = "HTTPS from my IP (refused fast so browsers fall back to HTTP)"
+  cidr_ipv4         = var.my_ip_cidr
+  from_port         = 443
+  to_port           = 443
+  ip_protocol       = "tcp"
+}
+
 # 外へ出る通信は許可する（ソフトのダウンロードに必要）
 resource "aws_vpc_security_group_egress_rule" "all" {
   security_group_id = aws_security_group.app.id
