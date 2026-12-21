@@ -24,25 +24,47 @@
   margin-left: auto;
 }
 
+/* 文字の色はリンクごとに変える（#54）
+   - --nav-color：ふだんの文字（白い帯の上で、コントラスト比 4.5 以上）
+   - --nav-soft：今いる画面と、マウスを乗せたときの地の色
+   - --nav-dark：薄い地の上の文字（コントラスト比 4.5 以上） */
 .site-header__link {
+  --nav-color: var(--text);
+  --nav-soft: var(--accent-soft);
+  --nav-dark: var(--accent-dark);
   display: inline-flex;
   align-items: center;
   min-height: var(--tap);
   padding: 0 14px;
   border-radius: 8px;
-  color: var(--text);
+  color: var(--nav-color);
   font-weight: 600;
   text-decoration: none;
 }
 
+/* レシピ：アクアブルー（白の上 4.97・地の上 6.35） */
+.site-header__link--aqua {
+  --nav-color: #00799e;
+  --nav-soft: #e0f5fb;
+  --nav-dark: #005f7d;
+}
+
+/* 整理：モスグリーン（白の上 4.98・地の上 6.39） */
+.site-header__link--moss {
+  --nav-color: #567a2b;
+  --nav-soft: #edf3e2;
+  --nav-dark: #435f22;
+}
+
 .site-header__link:hover {
-  background: var(--accent-soft);
+  background: var(--nav-soft);
+  color: var(--nav-dark);
 }
 
 /* 今いる画面（page）と、その仲間の画面（true）の文字を目立たせる */
 .site-header__link[aria-current] {
-  background: var(--accent-soft);
-  color: var(--accent-dark);
+  background: var(--nav-soft);
+  color: var(--nav-dark);
   font-weight: 700;
 }
 
